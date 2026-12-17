@@ -1,8 +1,8 @@
-# 快速入门 · Visium
+# Visium 核位置推断
 
 ## 导入软件包
 
-导入读取数据所需的软件包，固定抽样随机种子。
+导入本教程所需的软件包。
 
 ```python
 from pathlib import Path
@@ -40,6 +40,97 @@ def fetch(name, url, size=None, interval=None):
     return path
 import anndata as ad
 import tarfile,json
+import tifffile
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import normalize
+from skimage.segmentation import find_boundaries
+```
+
+```text
+SpatialMapKit 0.2.2
+```
+
+## 下载数据
+
+使用 [10x Genomics 乳腺癌 Visium 切片及原始 H&E 图像](https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-1-1-standard-1-1-0)，以独立的[乳腺癌单细胞 RNA 数据](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5966804)作为参考。
+
+```python
+name='V1_Breast_Cancer_Block_A_Section_1'
+url='https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/'+name+'/'+name+'_'
+raw=fetch(name+'_filtered_feature_bc_matrix.h5',url+'filtered_feature_bc_matrix.h5',28201028)
+archive=fetch(name+'_spatial.tar.gz',url+'spatial.tar.gz',9960960)
+filename='GSM5966804_CID4660_CID4664_CID4676_RNA_Counts.tar.gz'
+sc=fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM5966nnn/GSM5966804/suppl/'+filename,243347798)
+tiff = Path(os.environ['SMK_HE']) if 'SMK_HE' in os.environ else fetch(name+'_image.tif',url+'image.tif',1763006484)
+assert tiff.stat().st_size == 1763006484
+```
+
+## 读取与预处理
+
+预留一部分基因用于验证映射结果，使用训练基因对参考细胞聚类。
+
+```python
+def read_counts(path, selected=None):
+    with h5py.File(path) as h:
+        g=h['matrix']
+        names=pd.Index(g['features/name'][:].astype(str))
+        ids=g['barcodes'][:]
+        X=sp.csr_matrix((g['data'][:].astype(np.int32),g['indices'][:],g['indptr'][:]),
+                        shape=tuple(g['shape'][:][::-1]))
+        if selected is not None:
+            ix=np.flatnonzero(pd.Index(ids).isin(selected.to_numpy(dtype=ids.dtype)))
+            X,ids=X[ix],ids[ix]
+    obj=ad.AnnData(X,obs=pd.DataFrame(index=ids.astype(str)),var=pd.DataFrame(index=names))
+    obj.var_names_make_unique()
+    return obj
+
+held='EPCAM KRT8 KRT18 KRT19 KRT14 KRT5 MUC1 ERBB2 CDH1 TACSTD2 GATA3 SCGB2A2 FABP7 S100A8 S100A9 COL1A1 COL3A1 COL1A2 DCN LUM SPARC FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3D CD3E CD79A MS4A1 CD68 LYZ C1QA C1QB APOE IGKC JCHAIN IGHG1 IGHA1 CXCL14 CXCL12 MGP SFRP2 POSTN FAP'.split()
+import scipy.io as sio
+with tarfile.open(sc) as t:
+    def member(name):
+        return gzip.open(t.extractfile('RNA/filtered_feature_bc_matrix/'+name+'.gz'))
+    features=pd.read_csv(member('features.tsv'),sep='\t',header=None)
+    ids=pd.read_csv(member('barcodes.tsv'),header=None)[0]
+    matrix=sio.mmread(member('matrix.mtx')).T.tocsr()
+names=pd.Index(features[1].str.removeprefix('GRCh38_'))
+valid=features[1].str.startswith('GRCh38_').values & (features[2].values=='Gene Expression') & ~names.duplicated(False)
+reference=ad.AnnData(matrix[:,valid],obs=pd.DataFrame(index='sc_'+ids.astype(str)),var=pd.DataFrame(index=names[valid]))
+query=read_counts(raw)
+shared=reference.var_names.intersection(query.var_names)
+held=[g for g in held if g in shared]
+training=shared.difference(held,sort=False)
+training=training[~training.str.startswith(('MT-','RPL','RPS'))]
+depth=reference[:,training].X.sum(1).A1
+pool=np.flatnonzero(depth>=250)
+reference=reference[rng.choice(pool,min(2200,len(pool)),replace=False)].copy()
+total=reference[:,training].X.sum(0).A1
+genes=training[np.argsort(-total)[:1500]]
+assert len(held)>=30 and not genes.intersection(held).size
+with tarfile.open(archive) as t:
+    loc=pd.read_csv(t.extractfile('spatial/tissue_positions_list.csv'),header=None,index_col=0)
+    sf=json.load(t.extractfile('spatial/scalefactors_json.json'))['tissue_hires_scalef']
+pixels=loc.loc[query.obs_names,[5,4]]*sf
+window=(1210,720,1410,950)
+use=pixels[5].between(window[0],window[2])&pixels[4].between(window[1],window[3])
+query=query[use.to_numpy()].copy()
+Q=query[:,genes].to_df()
+R=reference[:,genes].to_df()
+R=R.loc[R.sum(1)>0]
+assert Q.sum(1).gt(0).all() and len(R)>=3*len(Q)
+print(Q.shape,R.shape)
+reference=reference[R.index].copy()
+reference.obs['cell_type']=KMeans(8,n_init=5,random_state=50).fit_predict(normalize(R)).astype(str)
+query.obsm['spatial']=loc.loc[query.obs_names,[5,4]].to_numpy(dtype=float)
+query.obs[['array_row','array_col']]=loc.loc[query.obs_names,[2,3]].to_numpy()
+```
+
+```text
+(108, 1500) (2200, 1500)
+```
+
+## 查看组织
+
+```python
 import pandas as pd, numpy as np, matplotlib.pyplot as plt, matplotlib as mpl
 from matplotlib.patches import Rectangle
 from matplotlib.collections import PolyCollection
@@ -51,166 +142,121 @@ def bar(fig,ax,norm,cmap,label):
  c.outline.set_visible(False);c.ax.tick_params(labelsize=8,length=2);c.set_label(label,fontsize=9)
 ink=LinearSegmentedColormap.from_list("ink",["#eff3ef","#99d7ca","#229a95","#134c65","#231839"])
 amber=LinearSegmentedColormap.from_list("amber",["#fff6dd","#ffce59","#fa7344","#bb1949","#490540"])
-```
 
-```text
-SpatialMapKit 0.2.2
-```
-
-## 下载数据
-
-NCBI GEO 收录了乳腺肿瘤样本 P26 的 Visium 空间点位 RNA 计数和组织图像（GSM10145012），以及 Xenium 单细胞 RNA 计数（GSM10116355）。
-
-**数据来源与引用**　[GEO GSM10145012 · Visium](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10145012) · [GEO GSM10116355 · Xenium](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10116355)
-
-下载 Visium 和 Xenium 原始导出文件。
-
-```python
-def geo(name, size):
-    sample=name.split('_')[0]
-    url='https://ftp.ncbi.nlm.nih.gov/geo/samples/'+sample[:-3]+'nnn/'+sample+'/suppl/'+name
-    return fetch(name,url,size)
-prefix='GSM10145012_P26_Vis_'
-raw=geo(prefix+'raw_feature_bc_matrix.h5',66238613)
-positions=geo(prefix+'spatial_tissue_positions.csv.gz',188215)
-image_file=geo(prefix+'spatial_aligned_tissue_image.jpg.gz',1582204)
-factors=geo(prefix+'spatial_scalefactors_json.json.gz',201)
-sc=geo('GSM10116355_P26_Xe5k_cell_feature_matrix.h5',167930832)
-```
-
-## 读取与预处理
-
-按唯一基因标识符对齐并核对基因符号。过滤和特征选择前先留出整组测试基因。用配准图像的像素比例定位点位，求解器仅使用表达数据。相同的样本编号不能证明细胞一一对应。
-
-```python
-def counts(path):
-    with h5py.File(path) as f:
-        g=f['matrix']
-        ids=pd.Index(g['barcodes'][:].astype(str))
-        names=pd.Index(g['features/name'][:].astype(str))
-        stable=pd.Index(g['features/id'][:].astype(str))
-        keep=(g['features/feature_type'][:]==b'Gene Expression') & ~names.duplicated(False)
-        matrix=sp.csr_matrix((g['data'][:].astype('int32'),g['indices'][:],g['indptr'][:]),shape=tuple(g['shape'][:][::-1]))
-    assert stable.is_unique and ids.is_unique
-    return ad.AnnData(matrix[:,keep],obs=pd.DataFrame(index=ids),var=pd.DataFrame({'symbol':names[keep]},index=stable[keep]))
-
-spots=counts(raw)
-cells=counts(sc)
-shared=spots.var_names.intersection(cells.var_names)
-symbols=spots.var.loc[shared,'symbol']
-shared=shared[symbols.eq(cells.var.loc[shared,'symbol'])]
-held='EPCAM KRT8 KRT19 KRT5 MUC1 ERBB2 CDH1 GATA3 FABP7 S100A8 S100A9 DCN LUM FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3E CD79A MS4A1 CD68 LYZ CXCL14 CXCL12 SFRP2 POSTN FAP'.split()
-test=shared[symbols.loc[shared].isin(held)]
-train=shared.difference(test,sort=False)
-assert len(test)>20 and train.intersection(test).empty
-scale=json.load(gzip.open(factors))
-pos=pd.read_csv(positions,index_col='barcode')
-xy=pos.loc[pos.in_tissue==1,['pxl_col_in_fullres','pxl_row_in_fullres']]*scale['regist_target_img_scalef']
-window=(1840,1490,2560,2190)
-x,y,u,w=window
-field=xy[xy.iloc[:,0].between(x,u)&xy.iloc[:,1].between(y,w)]
-query=spots[field.index].copy()
-depth=cells[:,train].X.sum(1).A1
-pool=np.flatnonzero(depth>=300)
-reference=cells[rng.choice(pool,16000,replace=False)].copy()
-total=reference[:,train].X.sum(0).A1
-genes=train[np.argsort(-total.astype(float))[:1200]]
-query=query[query[:,genes].X.sum(1).A1>=100].copy()
-Q=query[:,genes].to_df()
-R=reference[:,genes].to_df()
-print(Q.shape,R.shape,len(test))
-```
-
-```text
-(742, 1200) (16000, 1200) 31
-```
-
-## 查看组织
-
-矩形圈出局部视野，底图来自数据提供方的配准图像。
-
-```python
-a=np.asarray(Image.open(gzip.open(image_file)).convert('RGB'))
+with tarfile.open(archive) as t:
+ a=np.asarray(Image.open(t.extractfile("spatial/tissue_hires_image.png")))
+ scale=json.load(t.extractfile("spatial/scalefactors_json.json"))
+ pos=pd.read_csv(t.extractfile("spatial/tissue_positions_list.csv"),header=None,index_col=0)
+xy=pos.loc[pos[1]==1,[5,4]]*scale["tissue_hires_scalef"]
+print(xy.shape,scale)
 def tissue(ax):
-    ax.imshow(a)
-    ax.set(xlim=(x,u),ylim=(w,y))
-    ax.axis('off')
-fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
-axes[0].imshow(a)
-axes[0].set(xlim=(850,3850),ylim=(3900,780),title='P26 · breast tissue')
-axes[0].add_patch(Rectangle((x,y),u-x,w-y,ec='#e96521',lw=2,fill=False))
-axes[0].axis('off')
-tissue(axes[1])
-axes[1].set_title('Visium · selected field')
-plt.show()
-```
-
-![快速入门 · Visium 图 1](_static/visium-figure-1.png)
-
-## 运行映射
-
-分别对两种技术的 RNA 数据进行标准化，再联合做主成分分析。SpatialMapKit 根据余弦相似度分配细胞。本例假设每个点位对应六个不同的参考细胞。
-
-```python
-from sklearn.preprocessing import normalize
-from sklearn.decomposition import PCA
-from threadpoolctl import threadpool_limits
-def standardized(frame):
-    z=np.log1p(1e4*normalize(frame.to_numpy(dtype=float),norm='l1'))
-    return np.clip((z-z.mean(0))/np.maximum(z.std(0),.2),-4,4)
-
-with threadpool_limits(limits=4):
-    model=PCA(n_components=30,random_state=50)
-    embedding=model.fit_transform(np.vstack([standardized(Q),standardized(R)]))
-    scores,support=smk.methods.correlation_scores(embedding[:len(Q)],embedding[len(Q):],metric='cosine')
-capacity=6
-solution=smk.assign_spots(scores,support,Q.index,R.index,np.full(len(Q),capacity),capacity_source='user')
-links=pd.DataFrame(solution.as_dict()['assignments'])
-assert links.reference_id.is_unique and links.groupby('spatial_id').size().eq(capacity).all()
-print(len(links))
-```
-
-```text
-4452
-```
-
-## 转移特征
-
-按点位汇总匹配细胞的留出基因计数。使用探索阶段选出的 VIM、EPCAM 和 KRT5 作为示例。
-
-```python
-assay=reference[:,test].to_df()
-pred=assay.loc[links.reference_id].groupby(links.spatial_id.to_numpy()).sum().loc[Q.index]
-obs=query[:,test].to_df().loc[Q.index]
-obs.columns=pred.columns=symbols.loc[test].to_numpy()
-markers = ['VIM', 'EPCAM', 'KRT5']
-assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
-```
-
-## 结果可视化
-
-在组织图像上绘制实测与预测 RNA 分布。对计数取对数后，按每幅图各自的第 99 百分位缩放。
-
-```python
+ ax.imshow(a)
+ ax.set(xlim=(xy[5].min()-80,xy[5].max()+80),ylim=(xy[4].max()+80,xy[4].min()-80))
+ ax.axis("off")
 def overlay(ax,frame,g,norm):
  co=xy.loc[frame.index].values
- r=scale["spot_diameter_fullres"]*scale["regist_target_img_scalef"]/2
+ r=scale["spot_diameter_fullres"]*scale["tissue_hires_scalef"]/2
  from matplotlib.collections import EllipseCollection
  v=frame[g].values
  colors=amber(norm(v));colors[:,3]=np.clip(np.where(v>0,.95,0),0,.95)
  ax.add_collection(EllipseCollection(2*r,2*r,0,units='xy',offsets=co,transOffset=ax.transData,facecolors=colors,linewidths=0))
+assert Q.index.isin(xy.index).all()
+fig,axes=plt.subplots(1,2,figsize=(10,5))
+ax=axes[0]
+tissue(ax)
+ax.set_title('Human breast carcinoma · Visium')
+x,y,u,w=window
+ax.add_patch(Rectangle((x,y),u-x,w-y,ec='cyan',lw=1.8,fill=False))
 
-fig,axes=plt.subplots(2,3,figsize=(12,8.3),layout='constrained')
-for j,g in enumerate(markers):
- norm=Normalize(0,1)
- for i,t in enumerate([obs,pred]):
-  ax=axes[i,j]
-  tissue(ax)
-  overlay(ax,np.log1p(t[[g]])/np.log1p(t[g].quantile(.99)),g,norm)
-  if i==0:ax.set_title(g,style='italic',fontsize=15)
-  if not j:ax.text(-.05,.5,['Measured RNA','Predicted RNA'][i],rotation=90,weight='bold',fontsize=13,transform=ax.transAxes,va="center")
-bar(fig,axes.ravel(),norm,amber,'Relative log(1 + RNA counts)   /   fraction of panel P99')
+def tissue(ax):
+ ax.imshow(a)
+ ax.set(xlim=(x-12,u+12),ylim=(w+12,y-12))
+ ax.axis('off')
+tissue(axes[1])
+axes[1].set_title('Selected field')
+plt.show()
+query.uns['spatial']={name:{'scalefactors':scale}}
+left,top,right,bottom=np.rint((np.array(window)+[-12,-12,12,12])/sf).astype(int)
+crop=tifffile.memmap(tiff,mode='r')[top:bottom,left:right,:3]
+segmentation=smk.pp.segment_cells(query,method='stardist',image=crop,
+    scale=1,origin=(left,top),n_tiles=(4,4,1))
+edges=find_boundaries(segmentation.labels,mode='inner')
+outlined=crop.copy()
+outlined[edges]=[0,245,220]
+fig,axes=plt.subplots(1,2,figsize=(11,5))
+for ax,img,title in zip(axes,[crop,outlined],['H&E','StarDist nuclei']):
+    ax.imshow(img)
+    ax.axis('off')
+    ax.set_title(title)
+plt.show()
+capacity=smk.pp.estimate_cells_per_spot(query,method='segmentation',segmentation=segmentation)
+smk.pl.capacity(query,capacity)
+plt.show()
+print(query.n_obs,capacity.sum())
+```
+
+```text
+(3798, 2) {'spot_diameter_fullres': 177.48170171293427, 'tissue_hires_scalef': 0.08250825, 'fiducial_diameter_fullres': 286.70121045935537, 'tissue_lowres_scalef': 0.024752475}
+```
+
+![Visium 核位置推断 图 1](_static/visium-figure-1.png)
+
+![Visium 核位置推断 图 2](_static/visium-figure-2.png)
+
+![Visium 核位置推断 图 3](_static/visium-figure-3.png)
+
+```text
+108 461
+```
+
+## 运行映射
+
+使用 Tangram Refinement 进行映射，并按分割核数量分配细胞。核位置匹配为实验性推断。
+
+```python
+result=(smk.Mapping(reference,query,task='spot_capacity')
+        .prepare(features=genes,capacity=capacity)
+        .solve(method='tangram_refinement',seed=50))
+refined=result.refine_coordinates(segmentation=segmentation)
+assert refined.spatial_id.equals(result.assignments.spatial_id)
+assert refined.nucleus_id.is_unique and refined.nucleus_id.notna().all()
+fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
+for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
+    ax.imshow(crop,extent=(left,right,bottom,top))
+    ax.axis('off')
+    ax.set_title(title)
+spot_xy=loc.loc[refined.spatial_id,[5,4]].to_numpy()
+axes[0].scatter(*spot_xy.T,s=16,color='cyan')
+axes[1].scatter(refined.x,refined.y,s=5,color='cyan')
 plt.show()
 ```
 
-![快速入门 · Visium 图 2](_static/visium-figure-2.png)
+![Visium 核位置推断 图 4](_static/visium-figure-4.png)
+
+## 转移特征
+
+```python
+prediction=result.reconstruct(features=list(held),reduce='sum')
+valid=prediction.obs.prediction_valid
+obs=query[valid,held].to_df()
+pred=prediction[valid].to_df()
+```
+
+## 结果可视化
+
+在 spot 分辨率下绘制实测与预测的基因表达空间分布。
+
+```python
+fig,axes=plt.subplots(2,3,figsize=(12,8),layout='constrained')
+for j,g in enumerate(['EPCAM','CDH1','KRT19']):
+    for i,frame in enumerate([obs,pred]):
+        ax=axes[i,j]
+        tissue(ax)
+        values=np.log1p(frame[[g]])
+        overlay(ax,values,g,Normalize(0,max(float(values[g].quantile(.99)),1e-8)))
+        ax.set_title(g+(' · measured' if i==0 else ' · predicted'))
+    bar(fig,axes[:,j],Normalize(0,1),amber,'log(1 + counts) / panel P99')
+plt.show()
+```
+
+![Visium 核位置推断 图 5](_static/visium-figure-5.png)

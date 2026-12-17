@@ -148,7 +148,13 @@ scale=json.load(gzip.open(scale_path))
 assert scale['bin_size_um']==2
 bins.uns['spatial']={sample:{'scalefactors':scale.copy()}}
 codes,keys=pd.factorize(bins.obs.cell_id)
-bins.obs['labels']=codes+1
+# Published cell membership defines the segmentation on the original bin grid.
+centers = bins.obs.groupby('cell_id')[['pxl_col_in_fullres', 'pxl_row_in_fullres']].mean()
+centers.columns = ['x','y']
+segmentation = smk.pp.segment_cells(bins, method='centroids', centroids=centers.loc[keys], scale=1)
+labels = segmentation.centroids.index.get_indexer(bins.obs.cell_id) + 1
+assert np.array_equal(labels, codes + 1)
+bins.obs['labels'] = labels
 cells=b2c.bin_to_cell(bins,labels_key='labels')
 cells.obs_names=keys[cells.obs.object_id.to_numpy()-1].astype(str)
 published=screen

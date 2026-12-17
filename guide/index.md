@@ -6,9 +6,15 @@
 :gutter: 3
 
 :::{grid-item-card} 快速入门 · Visium
+:link: quick
+:link-type: doc
+:img-top: _static/quick-figure-2.png
+:::
+
+:::{grid-item-card} Visium 核位置推断
 :link: visium
 :link-type: doc
-:img-top: _static/visium-figure-2.png
+:img-top: _static/visium-figure-4.png
 :::
 
 :::{grid-item-card} Visium HD
@@ -65,7 +71,8 @@
 ```{toctree}
 :hidden:
 
-快速入门 · Visium <visium>
+快速入门 · Visium <quick>
+Visium 核位置推断 <visium>
 Visium HD <hd>
 Stereo-seq <stereo>
 Xenium <xenium>
