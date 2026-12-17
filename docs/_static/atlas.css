@@ -1,0 +1,32 @@
+/* Documentation layout */
+article {line-height:1.65}
+article h1,article h2,.sidebar-brand-text {font-weight:730;letter-spacing:-.035em;line-height:1.18}
+article h1 {font-size:clamp(2rem,4vw,2.66rem);text-wrap:balance}
+article h2 {font-size:1.52rem;margin:1.7em 0 .7em}
+article a {text-underline-offset:.17em}
+.sidebar-brand-text {color:var(--color-brand-content);font-size:1.38rem}
+article .sig {overflow-wrap:anywhere}
+article img {background:white;border-radius:6px}
+article figcaption {font-size:.94em;text-align:left}
+article .highlight {border-radius:7px}
+article .highlight pre {max-height:none;overflow:auto}
+article section:has(>section:first-of-type)>section h2 {border-top:1px solid var(--color-background-border);padding-top:1em}
+article section#visualize-the-results img {border:1px solid var(--color-background-border);box-sizing:border-box}
+
+/* Landing page and example gallery */
+#spatialmapkit>h1 {font-size:clamp(2.15rem,5vw,3.35rem);color:var(--color-brand-content);margin-bottom:.4em}
+#spatialmapkit>p:first-of-type,#tutorials>p:first-of-type {font-size:1.12rem;line-height:1.65}
+#spatialmapkit h2 {margin-top:1.25em}
+article .sd-card {border:1px solid var(--color-background-border);border-radius:10px;overflow:hidden;box-shadow:none!important}
+article .sd-card:is(:hover,:focus-within) {border-color:var(--color-brand-content)}
+article .sd-card-title {font-size:1.09rem;letter-spacing:-.02em;color:var(--color-brand-content)}
+article .sd-card-body {padding:1rem 1.12rem;font-size:.945rem;line-height:1.55}
+article .sd-card-footer {border:none;padding:0 1.12rem 1.1rem;background:none;color:var(--color-brand-content);font-size:.9rem;font-weight:650}
+article img.sd-card-img-top {box-sizing:border-box;aspect-ratio:1.68;object-fit:contain;border-radius:0;padding:.55rem;border-bottom:1px solid var(--color-background-border)}
+@media(max-width:48rem){
+ article h2 {font-size:1.32rem}
+ article .highlight pre {max-height:none}
+ article img.sd-card-img-top {aspect-ratio:1.48}
+}
+
+#key-applications img.sd-card-img-top {aspect-ratio:4/3;padding:.25rem}
