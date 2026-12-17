@@ -49,7 +49,7 @@ from matplotlib.colors import Normalize
 ```
 
 ```text
-SpatialMapKit 0.2.2
+SpatialMapKit 0.3.0
 ```
 
 ## 下载数据

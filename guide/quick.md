@@ -54,7 +54,7 @@ amber=LinearSegmentedColormap.from_list("amber",["#fff6dd","#ffce59","#fa7344","
 ```
 
 ```text
-SpatialMapKit 0.2.2
+SpatialMapKit 0.3.0
 ```
 
 ## 下载数据
