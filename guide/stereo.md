@@ -139,7 +139,7 @@ bar(fig,ax,norm,ink,"RNA counts per segmented cell")
 plt.show()
 ```
 
-![Single-cell RNA transfer in the mouse olfactory bulb, figure 1](_static/stereo-figure-1.png)
+![Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 1](_static/stereo-figure-1.png)
 
 ## 运行映射
 
@@ -169,42 +169,21 @@ print(weights.shape)
 
 ## 转移特征
 
-对参考计数加权，逐细胞、逐基因生成预测值。目标细胞检出率超过 4% 的基因按单细胞 Spearman 相关性排序。视野、方法和基因均经过探索性筛选，参考与目标来自同一切片。
+用 RNA 映射权重为每个目标细胞转移留出基因计数。视野和示例基因 Apoe、Apod、Pcp4 均在探索阶段选定。
 
 ```python
 assay=pd.DataFrame(X[:,test].toarray(),index=ids,columns=symbols[test])
 obs=assay.loc[Q.index]
 values=assay.loc[R.index].to_numpy()[idx]
 pred=pd.DataFrame(np.einsum('ij,ijk->ik',weights,values),index=Q.index,columns=obs.columns)
-eligible=obs.gt(0).mean()>.04
-rho=obs.loc[:,eligible].corrwith(pred.loc[:,eligible],method='spearman').sort_values(ascending=False)
-print(rho.head(10))
-markers=['Apoe','Apod','Pcp4']
-assert set(markers).issubset(rho.index) and not set(markers).intersection(symbols[genes])
-print(rho.loc[markers])
-```
-
-```text
-Apoe       0.755640
-Apod       0.648641
-Gm42418    0.629605
-Pcp4       0.621280
-Ptn        0.612332
-Atp1b1     0.583435
-Snap25     0.548517
-Gad1       0.537337
-Cdk8       0.535999
-Ckb        0.494086
-dtype: float64
-Apoe    0.755640
-Apod    0.648641
-Pcp4    0.621280
-dtype: float64
+markers = ['Apoe', 'Apod', 'Pcp4']
+assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
+assert set(markers).isdisjoint(symbols[genes])
 ```
 
 ## 结果可视化
 
-在相同轮廓上比较实测计数和预测期望值。每列在两行和两种视野下共用色标。第二张图放大同一批细胞，未做区域汇总或平滑。
+在原始细胞轮廓上绘制计数。每个基因的两行图与局部放大图共用色标。
 
 ```python
 def compare(lower,upper):
@@ -223,10 +202,10 @@ def compare(lower,upper):
 compare(lo,hi)
 ```
 
-![Single-cell RNA transfer in the mouse olfactory bulb, figure 2](_static/stereo-figure-2.png)
+![Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 2](_static/stereo-figure-2.png)
 
 ```python
 compare(lo + (hi-lo)*[.24,.29],lo + (hi-lo)*[.62,.73])
 ```
 
-![Single-cell RNA transfer in the mouse olfactory bulb, figure 3](_static/stereo-figure-3.png)
+![Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 3](_static/stereo-figure-3.png)

@@ -235,7 +235,7 @@ for ax,rect,title in zip(axes,[context,box],["Renal carcinoma  /  DAPI", "Query 
 plt.show()
 ```
 
-![Xenium cell mapping, figure 1](_static/xenium-figure-1.png)
+![Xenium：肾癌细胞 RNA 重建 图 1](_static/xenium-figure-1.png)
 
 ## 运行映射
 
@@ -256,16 +256,16 @@ assert len(m) == len(Q)
 out = run / "result"
 out.mkdir()
 m.to_csv(out / "mapping.csv")
-display(m.head())
+display(m[["reference_id"]].head())
 ```
 
 ```text
-reference_id     score
-jffdliib-1   lppobgkl-1  0.735154
-jffdmgnc-1   jjdlnkfi-1  0.846622
-jffdfgfd-1   ihkglidh-1  0.821572
-dheiaeag-1   cooiciib-1  0.695564
-jffdnkck-1   mglolmni-1  0.696196
+reference_id
+jffdliib-1   lppobgkl-1
+jffdmgnc-1   jjdlnkfi-1
+jffdfgfd-1   ihkglidh-1
+dheiaeag-1   cooiciib-1
+jffdnkck-1   mglolmni-1
 ```
 
 ## 转移特征
@@ -315,4 +315,4 @@ for j, gene in enumerate(markers):
 plt.show()
 ```
 
-![Xenium cell mapping, figure 2](_static/xenium-figure-2.png)
+![Xenium：肾癌细胞 RNA 重建 图 2](_static/xenium-figure-2.png)

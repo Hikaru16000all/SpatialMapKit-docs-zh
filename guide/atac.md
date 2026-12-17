@@ -161,7 +161,7 @@ ax.legend()
 plt.show()
 ```
 
-![ATAC transfer in Slide-tags melanoma, figure 1](_static/atac-figure-1.png)
+![ATAC 转移：黑色素瘤基因活性 图 1](_static/atac-figure-1.png)
 
 ## 运行映射
 
@@ -182,16 +182,16 @@ assert len(m) == len(Q)
 out = run / "result"
 out.mkdir()
 m.to_csv(out / "mapping.csv")
-display(m.head())
+display(m[["reference_id"]].head())
 ```
 
 ```text
-reference_id     score
-AATCCCTGTCGCAAAC-1  TGATGAACAATTTGGT-1  0.930625
-CTATTCAGTGCTAGCG-1  CTGTTCATCAACAAGG-1  0.762971
-GGGCATGAGTGAACCT-1  CCACTTGGTGTCACGG-1  0.649812
-CCTGAATAGCTATTGA-1  TCCTGTTCATAATTGC-1  0.715248
-TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1  0.825902
+reference_id
+AATCCCTGTCGCAAAC-1  TGATGAACAATTTGGT-1
+CTATTCAGTGCTAGCG-1  CTGTTCATCAACAAGG-1
+GGGCATGAGTGAACCT-1  CCACTTGGTGTCACGG-1
+CCTGAATAGCTATTGA-1  TCCTGTTCATAATTGC-1
+TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1
 ```
 
 ## 转移特征
@@ -202,15 +202,6 @@ TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1  0.825902
 pred = result.transfer(assay.loc[R.index], reduce="mean").to_df().loc[Q.index, markers]
 np.testing.assert_allclose(pred, assay.loc[m.reference_id, markers], atol=1e-6)
 obs = truth.loc[Q.index, markers]
-
-print(pred.corrwith(obs,method="spearman"))
-```
-
-```text
-AHCYL2    0.614677
-POLR2F    0.546538
-MAML3     0.466338
-dtype: float64
 ```
 
 ## 结果可视化
@@ -237,4 +228,4 @@ for j,g in enumerate(markers):
 plt.show()
 ```
 
-![ATAC transfer in Slide-tags melanoma, figure 2](_static/atac-figure-2.png)
+![ATAC 转移：黑色素瘤基因活性 图 2](_static/atac-figure-2.png)

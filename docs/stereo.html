@@ -200,8 +200,7 @@
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="quick.html">快速入门</a></li>
-<li class="toctree-l1"><a class="reference internal" href="visium.html">Visium</a></li>
+<li class="toctree-l1"><a class="reference internal" href="visium.html">快速入门 · Visium</a></li>
 <li class="toctree-l1"><a class="reference internal" href="hd.html">Visium HD</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Stereo-seq</a></li>
 <li class="toctree-l1"><a class="reference internal" href="xenium.html">Xenium</a></li>
@@ -375,7 +374,7 @@
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="Single-cell RNA transfer in the mouse olfactory bulb, figure 1" src="_images/stereo-figure-1.png" /></p>
+<p><img alt="Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 1" src="_images/stereo-figure-1.png" /></p>
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
@@ -403,40 +402,20 @@
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>对参考计数加权，逐细胞、逐基因生成预测值。目标细胞检出率超过 4% 的基因按单细胞 Spearman 相关性排序。视野、方法和基因均经过探索性筛选，参考与目标来自同一切片。</p>
+<p>用 RNA 映射权重为每个目标细胞转移留出基因计数。视野和示例基因 Apoe、Apod、Pcp4 均在探索阶段选定。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">toarray</span><span class="p">(),</span><span class="n">index</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span><span class="n">columns</span><span class="o">=</span><span class="n">symbols</span><span class="p">[</span><span class="n">test</span><span class="p">])</span>
 <span class="n">obs</span><span class="o">=</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
 <span class="n">values</span><span class="o">=</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="n">idx</span><span class="p">]</span>
 <span class="n">pred</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s1">'ij,ijk-&gt;ik'</span><span class="p">,</span><span class="n">weights</span><span class="p">,</span><span class="n">values</span><span class="p">),</span><span class="n">index</span><span class="o">=</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span><span class="n">columns</span><span class="o">=</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
-<span class="n">eligible</span><span class="o">=</span><span class="n">obs</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">&gt;</span><span class="mf">.04</span>
-<span class="n">rho</span><span class="o">=</span><span class="n">obs</span><span class="o">.</span><span class="n">loc</span><span class="p">[:,</span><span class="n">eligible</span><span class="p">]</span><span class="o">.</span><span class="n">corrwith</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">loc</span><span class="p">[:,</span><span class="n">eligible</span><span class="p">],</span><span class="n">method</span><span class="o">=</span><span class="s1">'spearman'</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">rho</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
-<span class="n">markers</span><span class="o">=</span><span class="p">[</span><span class="s1">'Apoe'</span><span class="p">,</span><span class="s1">'Apod'</span><span class="p">,</span><span class="s1">'Pcp4'</span><span class="p">]</span>
-<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">rho</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">genes</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">rho</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">markers</span><span class="p">])</span>
-</pre></div>
-</div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Apoe       0.755640
-Apod       0.648641
-Gm42418    0.629605
-Pcp4       0.621280
-Ptn        0.612332
-Atp1b1     0.583435
-Snap25     0.548517
-Gad1       0.537337
-Cdk8       0.535999
-Ckb        0.494086
-dtype: float64
-Apoe    0.755640
-Apod    0.648641
-Pcp4    0.621280
-dtype: float64
+<span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'Apoe'</span><span class="p">,</span> <span class="s1">'Apod'</span><span class="p">,</span> <span class="s1">'Pcp4'</span><span class="p">]</span>
+<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span> <span class="ow">and</span> <span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">genes</span><span class="p">])</span>
 </pre></div>
 </div>
 </section>
 <section id="id7">
 <h2>结果可视化<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>在相同轮廓上比较实测计数和预测期望值。每列在两行和两种视野下共用色标。第二张图放大同一批细胞，未做区域汇总或平滑。</p>
+<p>在原始细胞轮廓上绘制计数。每个基因的两行图与局部放大图共用色标。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span><span class="n">upper</span><span class="p">):</span>
     <span class="n">fig</span><span class="p">,</span><span class="n">axes</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">,</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span><span class="mi">9</span><span class="p">),</span><span class="n">layout</span><span class="o">=</span><span class="s1">'constrained'</span><span class="p">)</span>
     <span class="n">cmap</span><span class="o">=</span><span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="s1">'counts'</span><span class="p">,[</span><span class="s1">'#dadfe2'</span><span class="p">,</span><span class="s1">'#59c5bb'</span><span class="p">,</span><span class="s1">'#057881'</span><span class="p">,</span><span class="s1">'#222255'</span><span class="p">,</span><span class="s1">'#301137'</span><span class="p">])</span>
@@ -453,11 +432,11 @@ dtype: float64
 <span class="n">compare</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span><span class="n">hi</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><img alt="Single-cell RNA transfer in the mouse olfactory bulb, figure 2" src="_images/stereo-figure-2.png" /></p>
+<p><img alt="Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 2" src="_images/stereo-figure-2.png" /></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">compare</span><span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="p">(</span><span class="n">hi</span><span class="o">-</span><span class="n">lo</span><span class="p">)</span><span class="o">*</span><span class="p">[</span><span class="mf">.24</span><span class="p">,</span><span class="mf">.29</span><span class="p">],</span><span class="n">lo</span> <span class="o">+</span> <span class="p">(</span><span class="n">hi</span><span class="o">-</span><span class="n">lo</span><span class="p">)</span><span class="o">*</span><span class="p">[</span><span class="mf">.62</span><span class="p">,</span><span class="mf">.73</span><span class="p">])</span>
 </pre></div>
 </div>
-<p><img alt="Single-cell RNA transfer in the mouse olfactory bulb, figure 3" src="_images/stereo-figure-3.png" /></p>
+<p><img alt="Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 3" src="_images/stereo-figure-3.png" /></p>
 </section>
 </section>
 

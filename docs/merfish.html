@@ -200,8 +200,7 @@
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="quick.html">快速入门</a></li>
-<li class="toctree-l1"><a class="reference internal" href="visium.html">Visium</a></li>
+<li class="toctree-l1"><a class="reference internal" href="visium.html">快速入门 · Visium</a></li>
 <li class="toctree-l1"><a class="reference internal" href="hd.html">Visium HD</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stereo.html">Stereo-seq</a></li>
 <li class="toctree-l1"><a class="reference internal" href="xenium.html">Xenium</a></li>
@@ -341,7 +340,7 @@
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="MERFISH in visual cortex, figure 1" src="_images/merfish-figure-1.png" /></p>
+<p><img alt="MERFISH：小鼠视觉皮层 图 1" src="_images/merfish-figure-1.png" /></p>
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
@@ -356,12 +355,6 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">markers</span><span class="p">]</span><span class="o">.</span><span class="n">set_axis</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
 <span class="n">measured</span> <span class="o">=</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">st</span><span class="o">.</span><span class="n">obs_names</span><span class="p">]</span>
 <span class="n">predicted</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">transfer</span><span class="p">(</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">ref</span><span class="o">.</span><span class="n">obs_names</span><span class="p">])</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">predicted</span><span class="o">.</span><span class="n">corrwith</span><span class="p">(</span><span class="n">measured</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"spearman"</span><span class="p">))</span>
-</pre></div>
-</div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Gad2       0.621817
-Slc17a7    0.700316
-dtype: float64
 </pre></div>
 </div>
 </section>
@@ -381,7 +374,7 @@ dtype: float64
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="MERFISH in visual cortex, figure 2" src="_images/merfish-figure-2.png" /></p>
+<p><img alt="MERFISH：小鼠视觉皮层 图 2" src="_images/merfish-figure-2.png" /></p>
 </section>
 </section>
 

@@ -107,7 +107,7 @@ plt.axis("off")
 plt.show()
 ```
 
-![MERFISH in visual cortex, figure 1](_static/merfish-figure-1.png)
+![MERFISH：小鼠视觉皮层 图 1](_static/merfish-figure-1.png)
 
 ## 运行映射
 
@@ -125,13 +125,6 @@ run = smk.Mapping(ref,st).prepare().solve()
 assay = table[markers].set_axis(counts.index)
 measured = assay.loc[st.obs_names]
 predicted = run.transfer(assay.loc[ref.obs_names]).to_df()
-print(predicted.corrwith(measured, method="spearman"))
-```
-
-```text
-Gad2       0.621817
-Slc17a7    0.700316
-dtype: float64
 ```
 
 ## 结果可视化
@@ -152,4 +145,4 @@ axes[2].legend(loc="lower right")
 plt.show()
 ```
 
-![MERFISH in visual cortex, figure 2](_static/merfish-figure-2.png)
+![MERFISH：小鼠视觉皮层 图 2](_static/merfish-figure-2.png)

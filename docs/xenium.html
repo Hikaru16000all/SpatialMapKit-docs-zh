@@ -200,8 +200,7 @@
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="quick.html">快速入门</a></li>
-<li class="toctree-l1"><a class="reference internal" href="visium.html">Visium</a></li>
+<li class="toctree-l1"><a class="reference internal" href="visium.html">快速入门 · Visium</a></li>
 <li class="toctree-l1"><a class="reference internal" href="hd.html">Visium HD</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stereo.html">Stereo-seq</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Xenium</a></li>
@@ -467,7 +466,7 @@ jffdfgfd-1       0     0      0      0      0
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="Xenium cell mapping, figure 1" src="_images/xenium-figure-1.png" /></p>
+<p><img alt="Xenium：肾癌细胞 RNA 重建 图 1" src="_images/xenium-figure-1.png" /></p>
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
@@ -486,15 +485,15 @@ jffdfgfd-1       0     0      0      0      0
 <span class="n">out</span> <span class="o">=</span> <span class="n">run</span> <span class="o">/</span> <span class="s2">"result"</span>
 <span class="n">out</span><span class="o">.</span><span class="n">mkdir</span><span class="p">()</span>
 <span class="n">m</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">out</span> <span class="o">/</span> <span class="s2">"mapping.csv"</span><span class="p">)</span>
-<span class="n">display</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<span class="n">display</span><span class="p">(</span><span class="n">m</span><span class="p">[[</span><span class="s2">"reference_id"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>reference_id     score
-jffdliib-1   lppobgkl-1  0.735154
-jffdmgnc-1   jjdlnkfi-1  0.846622
-jffdfgfd-1   ihkglidh-1  0.821572
-dheiaeag-1   cooiciib-1  0.695564
-jffdnkck-1   mglolmni-1  0.696196
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>reference_id
+jffdliib-1   lppobgkl-1
+jffdmgnc-1   jjdlnkfi-1
+jffdfgfd-1   ihkglidh-1
+dheiaeag-1   cooiciib-1
+jffdnkck-1   mglolmni-1
 </pre></div>
 </div>
 </section>
@@ -542,7 +541,7 @@ jffdnkck-1   mglolmni-1  0.696196
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="Xenium cell mapping, figure 2" src="_images/xenium-figure-2.png" /></p>
+<p><img alt="Xenium：肾癌细胞 RNA 重建 图 2" src="_images/xenium-figure-2.png" /></p>
 </section>
 </section>
 

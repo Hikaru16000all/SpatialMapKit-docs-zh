@@ -237,7 +237,7 @@ for ax,rect,title in zip(axes,[context,box],["Renal carcinoma  /  DAPI", "Query 
 plt.show()
 ```
 
-![Protein transfer in renal carcinoma, figure 1](_static/protein-figure-1.png)
+![蛋白质转移：肾癌组织 图 1](_static/protein-figure-1.png)
 
 ## 运行映射
 
@@ -258,16 +258,16 @@ assert len(m) == len(Q)
 out = run / "result"
 out.mkdir()
 m.to_csv(out / "mapping.csv")
-display(m.head())
+display(m[["reference_id"]].head())
 ```
 
 ```text
-reference_id     score
-jffdliib-1   lppobgkl-1  0.735154
-jffdmgnc-1   jjdlnkfi-1  0.846622
-jffdfgfd-1   ihkglidh-1  0.821572
-dheiaeag-1   cooiciib-1  0.695564
-jffdnkck-1   mglolmni-1  0.696196
+reference_id
+jffdliib-1   lppobgkl-1
+jffdmgnc-1   jjdlnkfi-1
+jffdfgfd-1   ihkglidh-1
+dheiaeag-1   cooiciib-1
+jffdnkck-1   mglolmni-1
 ```
 
 ## 转移特征
@@ -278,14 +278,6 @@ jffdnkck-1   mglolmni-1  0.696196
 pred = result.transfer(assay.loc[R.index, markers], reduce="mean").to_df().loc[Q.index, markers]
 np.testing.assert_allclose(pred, assay.loc[m.reference_id, markers], atol=1e-6)
 obs = truth.loc[Q.index, markers]
-print(pred.corrwith(obs, method="spearman"))
-```
-
-```text
-HLA-DR    0.699704
-CD45      0.734962
-CD68      0.715147
-dtype: float64
 ```
 
 ## 结果可视化
@@ -325,4 +317,4 @@ for j, gene in enumerate(["CD45","CD68","HLA-DR"]):
 plt.show()
 ```
 
-![Protein transfer in renal carcinoma, figure 2](_static/protein-figure-2.png)
+![蛋白质转移：肾癌组织 图 2](_static/protein-figure-2.png)

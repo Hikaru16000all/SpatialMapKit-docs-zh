@@ -3,10 +3,10 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="索引" href="genindex.html"><link rel="search" title="搜索" href="search.html"><link rel="next" title="Visium HD：从空间网格到细胞" href="hd.html"><link rel="prev" title="快速入门：肾癌组织中的细胞映射" href="quick.html">
+<link rel="index" title="索引" href="genindex.html"><link rel="search" title="搜索" href="search.html"><link rel="next" title="Visium HD：从空间网格到细胞" href="hd.html"><link rel="prev" title="SpatialMapKit 中文教程" href="index.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>Visium 与 Xenium：乳腺肿瘤组织 - SpatialMapKit</title>
+        <title>快速入门 · Visium - SpatialMapKit</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -200,8 +200,7 @@
 </form>
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <ul class="current">
-<li class="toctree-l1"><a class="reference internal" href="quick.html">快速入门</a></li>
-<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Visium</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">快速入门 · Visium</a></li>
 <li class="toctree-l1"><a class="reference internal" href="hd.html">Visium HD</a></li>
 <li class="toctree-l1"><a class="reference internal" href="stereo.html">Stereo-seq</a></li>
 <li class="toctree-l1"><a class="reference internal" href="xenium.html">Xenium</a></li>
@@ -243,8 +242,8 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="visium-xenium">
-<h1>Visium 与 Xenium：乳腺肿瘤组织<a class="headerlink" href="#visium-xenium" title="链接到此标题。">¶</a></h1>
+          <section id="visium">
+<h1>快速入门 · Visium<a class="headerlink" href="#visium" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
 <p>导入读取数据所需的软件包，固定抽样随机种子。</p>
@@ -381,7 +380,7 @@
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="Visium and Xenium in breast tissue, figure 1" src="_images/visium-figure-1.png" /></p>
+<p><img alt="快速入门 · Visium 图 1" src="_images/visium-figure-1.png" /></p>
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
@@ -410,55 +409,19 @@
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>匹配完成后，按点位汇总参考细胞的留出基因计数。只考虑实测和预测检出率均至少为 10% 的基因，按 Spearman 相关性排序。特征和方法均经过探索性筛选。</p>
+<p>按点位汇总匹配细胞的留出基因计数。使用探索阶段选出的 VIM、EPCAM 和 KRT5 作为示例。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span><span class="o">=</span><span class="n">reference</span><span class="p">[:,</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
 <span class="n">pred</span><span class="o">=</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">links</span><span class="o">.</span><span class="n">reference_id</span><span class="p">]</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="n">links</span><span class="o">.</span><span class="n">spatial_id</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
 <span class="n">obs</span><span class="o">=</span><span class="n">query</span><span class="p">[:,</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
 <span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="o">=</span><span class="n">pred</span><span class="o">.</span><span class="n">columns</span><span class="o">=</span><span class="n">symbols</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">rho</span><span class="o">=</span><span class="n">pred</span><span class="o">.</span><span class="n">corrwith</span><span class="p">(</span><span class="n">obs</span><span class="p">,</span><span class="n">method</span><span class="o">=</span><span class="s1">'spearman'</span><span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">eligible</span><span class="o">=</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">&gt;=</span><span class="mf">.1</span><span class="p">)</span><span class="o">&amp;</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">&gt;=</span><span class="mf">.1</span><span class="p">)</span>
-<span class="n">markers</span><span class="o">=</span><span class="n">rho</span><span class="p">[</span><span class="n">eligible</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
-<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">==</span><span class="mi">3</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">rho</span><span class="o">.</span><span class="n">to_string</span><span class="p">(),</span><span class="n">markers</span><span class="p">)</span>
-</pre></div>
-</div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>VIM        0.869705
-EPCAM      0.764820
-KRT5       0.701843
-S100A8     0.681155
-CDH1       0.672388
-KRT19      0.640921
-KRT8       0.632878
-GATA3      0.585238
-S100A9     0.444626
-CD74       0.381037
-ERBB2      0.356560
-FABP7      0.351396
-DCN        0.317143
-LUM        0.298099
-LYZ        0.277762
-SFRP2      0.271965
-MS4A1      0.225056
-PECAM1     0.197303
-CXCL12     0.195556
-CXCL14     0.190888
-TAGLN      0.187447
-CD3E       0.180256
-ACTA2      0.145662
-CD68       0.145149
-CD79A      0.105535
-FN1        0.104550
-FAP        0.092955
-POSTN      0.058648
-VWF        0.031620
-MUC1      -0.005138
-HLA-DRA         NaN ['VIM', 'EPCAM', 'KRT5']
+<span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'VIM'</span><span class="p">,</span> <span class="s1">'EPCAM'</span><span class="p">,</span> <span class="s1">'KRT5'</span><span class="p">]</span>
+<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span> <span class="ow">and</span> <span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="id7">
 <h2>结果可视化<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>两行分别为实测与预测 RNA。每幅图的对数计数按各自第 99 百分位缩放，适合比较空间分布，不能直接比较绝对测序深度。未平滑。</p>
+<p>在组织图像上绘制实测与预测 RNA 分布。对计数取对数后，按每幅图各自的第 99 百分位缩放。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">overlay</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span><span class="n">frame</span><span class="p">,</span><span class="n">g</span><span class="p">,</span><span class="n">norm</span><span class="p">):</span>
  <span class="n">co</span><span class="o">=</span><span class="n">xy</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
  <span class="n">r</span><span class="o">=</span><span class="n">scale</span><span class="p">[</span><span class="s2">"spot_diameter_fullres"</span><span class="p">]</span><span class="o">*</span><span class="n">scale</span><span class="p">[</span><span class="s2">"regist_target_img_scalef"</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span>
@@ -480,7 +443,7 @@ HLA-DRA         NaN ['VIM', 'EPCAM', 'KRT5']
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="Visium and Xenium in breast tissue, figure 2" src="_images/visium-figure-2.png" /></p>
+<p><img alt="快速入门 · Visium 图 2" src="_images/visium-figure-2.png" /></p>
 </section>
 </section>
 
@@ -498,14 +461,14 @@ HLA-DRA         NaN ['VIM', 'EPCAM', 'KRT5']
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="quick.html">
+          <a class="prev-page" href="index.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">快速入门：肾癌组织中的细胞映射</div>
+                <div class="title">Home</div>
                 
               </div>
             </a>
@@ -539,7 +502,7 @@ HLA-DRA         NaN ['VIM', 'EPCAM', 'KRT5']
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Visium 与 Xenium：乳腺肿瘤组织</a><ul>
+<li><a class="reference internal" href="#">快速入门 · Visium</a><ul>
 <li><a class="reference internal" href="#id1">导入软件包</a></li>
 <li><a class="reference internal" href="#id2">下载数据</a></li>
 <li><a class="reference internal" href="#id3">读取与预处理</a></li>

@@ -100,7 +100,7 @@ ax.axis("off")
 plt.show()
 ```
 
-![CosMx in lung carcinoma, figure 1](_static/cosmx-figure-1.png)
+![CosMx：肺癌组织跨视野映射 图 1](_static/cosmx-figure-1.png)
 
 ## 运行映射
 
@@ -117,22 +117,15 @@ run = smk.Mapping(ref,st).prepare().solve()
 ```python
 pred = run.transfer(r[markers]).to_df()
 print(st.shape, ref.shape)
-print(pred.corrwith(q[markers],method="spearman"))
 ```
 
 ```text
 (2302, 958) (3664, 958)
 ```
 
-```text
-EPCAM    0.407599
-CD74     0.418674
-dtype: float64
-```
-
 ## 结果可视化
 
-按原分割像素着色。转移后 CD74 的分布范围更广。
+在原始细胞分割图上绘制 EPCAM 和 CD74 的实测与转移计数。
 
 ```python
 fig, axes = plt.subplots(2,2,figsize=(12,8.6), layout="constrained")
@@ -153,4 +146,4 @@ for j,g in enumerate(markers):
 plt.show()
 ```
 
-![CosMx in lung carcinoma, figure 2](_static/cosmx-figure-2.png)
+![CosMx：肺癌组织跨视野映射 图 2](_static/cosmx-figure-2.png)

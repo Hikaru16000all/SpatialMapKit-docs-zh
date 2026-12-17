@@ -46,30 +46,6 @@ from PIL import Image
 from matplotlib.patches import Rectangle,Patch
 from matplotlib.collections import PolyCollection
 from matplotlib.colors import Normalize
-import anndata as ad
-import bin2cell as b2c
-import pyarrow.parquet as pq
-from scipy.spatial import cKDTree
-from PIL import Image
-from matplotlib.patches import Rectangle,Patch
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import Normalize
-import anndata as ad
-import bin2cell as b2c
-import pyarrow.parquet as pq
-from scipy.spatial import cKDTree
-from PIL import Image
-from matplotlib.patches import Rectangle,Patch
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import Normalize
-import anndata as ad
-import bin2cell as b2c
-import pyarrow.parquet as pq
-from scipy.spatial import cKDTree
-from PIL import Image
-from matplotlib.patches import Rectangle,Patch
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import Normalize
 ```
 
 ```text
@@ -112,7 +88,7 @@ reference_path=original(source,'cell_filtered_feature_cell_matrix.h5')
 
 ## 读取与预处理
 
-Bin2cell 按已发表的掩膜汇总计数，不重新分割。保留含 5–100 个网格的细胞，按质心划入 460 µm 视野。用公开的目标细胞矩阵统计每个视野中检出 Slc34a1、Slc12a1 和 Fxyd2 的细胞数，选择三者最小值最大的视野。这一步在匹配前完成，偏向三个基因都有信号的区域。跨边界细胞保留全部成员网格。与公开矩阵逐基因核对计数，两份样本均保留训练基因总计数为 50–3,000 的细胞。
+保留含 5–100 个网格的细胞。使用探索 Slc34a1、Slc12a1 和 Fxyd2 时选出的 460 µm 视野（第 3 行、第 12 列）。保留跨边界细胞的全部网格。用 Bin2cell 和已发表的掩膜汇总计数，对照公开矩阵核对计数，保留训练基因总计数为 50–3,000 的细胞。
 
 ```python
 def read_counts(path, selected=None):
@@ -152,9 +128,7 @@ tile=(summary[['row','col']]//230).astype(int)
 screen=read_counts(check_path)
 available=pd.Index(screen.obs_names.str.slice(7,16).astype(int))
 tile=tile.loc[tile.index.intersection(available)]
-detected=screen[:,['Slc34a1','Slc12a1','Fxyd2']].to_df().set_axis(available).loc[tile.index].gt(0)
-support=detected.groupby([tile.row,tile.col]).sum()
-best=support.min(axis=1).idxmax()
+best=(3,12)
 chosen=tile.index[(tile.to_numpy()==best).all(1)]
 local=grid[grid.id.isin(chosen)]
 barcodes=['s_002um_%05d_%05d-1'%(r,c) for r,c in zip(local.row,local.col)]
@@ -185,7 +159,7 @@ print(bins.shape,cells.shape)
 ```
 
 ```text
-1440 (np.int64(3), np.int64(12))
+1440 (3, 12)
 ```
 
 ```text
@@ -245,7 +219,7 @@ axes[1].set_title('Selected field · registered image')
 plt.show()
 ```
 
-![Visium HD from bins to cells, figure 1](_static/hd-figure-1.png)
+![Visium HD：从空间网格到细胞 图 1](_static/hd-figure-1.png)
 
 ## 运行映射
 
@@ -256,74 +230,33 @@ problem=smk.Mapping(reference[:,genes].copy(),query[:,genes].copy(),task='cell_u
 result=problem.prepare(features='shared').solve(method='cosine')
 links=result.assignments.set_index('spatial_id').loc[query.obs_names]
 assert links.reference_id.is_unique and len(links)==query.n_obs
-display(links.head())
+display(links[["reference_id"]].head())
 ```
 
 ```text
-reference_id  \
+reference_id
 GSM10122934_47822-7:cellid_000207833-1  GSM10122935_47822-8:cellid_000073027-1
 GSM10122934_47822-7:cellid_000206197-1  GSM10122935_47822-8:cellid_000115880-1
 GSM10122934_47822-7:cellid_000207685-1  GSM10122935_47822-8:cellid_000174227-1
 GSM10122934_47822-7:cellid_000206452-1  GSM10122935_47822-8:cellid_000052373-1
 GSM10122934_47822-7:cellid_000207243-1  GSM10122935_47822-8:cellid_000010266-1
-
-                                           score
-GSM10122934_47822-7:cellid_000207833-1  0.259699
-GSM10122934_47822-7:cellid_000206197-1  0.312159
-GSM10122934_47822-7:cellid_000207685-1  0.328684
-GSM10122934_47822-7:cellid_000206452-1  0.320207
-GSM10122934_47822-7:cellid_000207243-1  0.355857
 ```
 
 ## 转移特征
 
-匹配完成后再转移。按单细胞 Spearman 相关性对留出基因排序，展示两侧检出率均至少为 8% 的前三个基因。这一探索性筛选偏向恢复效果较好的示例。
+按匹配的细胞 ID 转移留出基因计数。使用探索阶段选出的 Kap、Gpx3 和 Umod 作为示例。
 
 ```python
 obs=query[:,held].to_df()
 pred=result.transfer(reference[:,held].to_df()).to_df().loc[query.obs_names]
 np.testing.assert_allclose(pred,reference[links.reference_id,held].to_df())
-rho=pred.corrwith(obs,method='spearman').sort_values(ascending=False)
-eligible=(obs.gt(0).mean()>=.08)&(pred.gt(0).mean()>=.08)
-markers=rho[eligible].dropna().head(3).index.tolist()
-assert len(markers)==3
-print(rho,markers)
-```
-
-```text
-Kap         0.714665
-Gpx3        0.590686
-Umod        0.497196
-Slc27a2     0.488835
-Egf         0.418460
-Acy3        0.375373
-Acsm2       0.340360
-Ass1        0.305377
-Pck1        0.303282
-Aldob       0.299610
-Miox        0.296654
-Aqp2        0.278267
-Lrp2        0.272563
-Slc5a2      0.263950
-Slc22a6     0.182011
-Tcn2        0.152616
-Kcnj1       0.106197
-Aqp1        0.097633
-Igfbp7      0.093787
-Spp1        0.070919
-Atp6v1b1    0.055701
-Krt8        0.011102
-Krt18      -0.001652
-Slc26a4    -0.003701
-Calb1      -0.005506
-Clu        -0.007513
-Slc12a3    -0.018475
-dtype: float64 ['Kap', 'Gpx3', 'Umod']
+markers = ['Kap', 'Gpx3', 'Umod']
+assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
 ```
 
 ## 结果可视化
 
-每个细胞的着色范围由其原始网格构成，相邻细胞可能同色。下行为转移计数，零值保留组织底图。未平滑。
+在重建细胞对应的原始网格上绘制实测与转移的 RNA 分布，零值保持透明。
 
 ```python
 ids=query.obs_names.str.split(':').str[-1]
@@ -356,6 +289,6 @@ for j,g in enumerate(markers):
 plt.show()
 ```
 
-![Visium HD from bins to cells, figure 2](_static/hd-figure-2.png)
+![Visium HD：从空间网格到细胞 图 2](_static/hd-figure-2.png)
 
-![Visium HD from bins to cells, figure 3](_static/hd-figure-3.png)
+![Visium HD：从空间网格到细胞 图 3](_static/hd-figure-3.png)

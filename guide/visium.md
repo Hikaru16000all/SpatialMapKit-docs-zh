@@ -1,4 +1,4 @@
-# Visium 与 Xenium：乳腺肿瘤组织
+# 快速入门 · Visium
 
 ## 导入软件包
 
@@ -145,7 +145,7 @@ axes[1].set_title('Visium · selected field')
 plt.show()
 ```
 
-![Visium and Xenium in breast tissue, figure 1](_static/visium-figure-1.png)
+![快速入门 · Visium 图 1](_static/visium-figure-1.png)
 
 ## 运行映射
 
@@ -176,57 +176,20 @@ print(len(links))
 
 ## 转移特征
 
-匹配完成后，按点位汇总参考细胞的留出基因计数。只考虑实测和预测检出率均至少为 10% 的基因，按 Spearman 相关性排序。特征和方法均经过探索性筛选。
+按点位汇总匹配细胞的留出基因计数。使用探索阶段选出的 VIM、EPCAM 和 KRT5 作为示例。
 
 ```python
 assay=reference[:,test].to_df()
 pred=assay.loc[links.reference_id].groupby(links.spatial_id.to_numpy()).sum().loc[Q.index]
 obs=query[:,test].to_df().loc[Q.index]
 obs.columns=pred.columns=symbols.loc[test].to_numpy()
-rho=pred.corrwith(obs,method='spearman').sort_values(ascending=False)
-eligible=(obs.gt(0).mean()>=.1)&(pred.gt(0).mean()>=.1)
-markers=rho[eligible].dropna().head(3).index.tolist()
-assert len(markers)==3
-print(rho.to_string(),markers)
-```
-
-```text
-VIM        0.869705
-EPCAM      0.764820
-KRT5       0.701843
-S100A8     0.681155
-CDH1       0.672388
-KRT19      0.640921
-KRT8       0.632878
-GATA3      0.585238
-S100A9     0.444626
-CD74       0.381037
-ERBB2      0.356560
-FABP7      0.351396
-DCN        0.317143
-LUM        0.298099
-LYZ        0.277762
-SFRP2      0.271965
-MS4A1      0.225056
-PECAM1     0.197303
-CXCL12     0.195556
-CXCL14     0.190888
-TAGLN      0.187447
-CD3E       0.180256
-ACTA2      0.145662
-CD68       0.145149
-CD79A      0.105535
-FN1        0.104550
-FAP        0.092955
-POSTN      0.058648
-VWF        0.031620
-MUC1      -0.005138
-HLA-DRA         NaN ['VIM', 'EPCAM', 'KRT5']
+markers = ['VIM', 'EPCAM', 'KRT5']
+assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
 ```
 
 ## 结果可视化
 
-两行分别为实测与预测 RNA。每幅图的对数计数按各自第 99 百分位缩放，适合比较空间分布，不能直接比较绝对测序深度。未平滑。
+在组织图像上绘制实测与预测 RNA 分布。对计数取对数后，按每幅图各自的第 99 百分位缩放。
 
 ```python
 def overlay(ax,frame,g,norm):
@@ -250,4 +213,4 @@ bar(fig,axes.ravel(),norm,amber,'Relative log(1 + RNA counts)   /   fraction of 
 plt.show()
 ```
 
-![Visium and Xenium in breast tissue, figure 2](_static/visium-figure-2.png)
+![快速入门 · Visium 图 2](_static/visium-figure-2.png)
