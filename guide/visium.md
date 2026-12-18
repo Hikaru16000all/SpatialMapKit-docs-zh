@@ -30,7 +30,7 @@ SpatialMapKit 0.3.1.dev0
 
 ## 下载数据
 
-本教程使用 [10x Genomics 成年小鼠脑冠状切片 1](https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0) 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 [Allen 脑细胞图谱](https://alleninstitute.github.io/abc_atlas_access/) WMB-10Xv3（2023 年 6 月版，见 [Yao 等，Nature](https://doi.org/10.1038/s41586-023-06812-z)）。
+本教程使用 [10x Genomics 成年小鼠脑冠状切片 1](https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0) 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 [Allen 脑细胞图谱](https://alleninstitute.github.io/abc_atlas_access/) WMB-10Xv3（2023 年 6 月版，见 [Yao 等，Nature](https://doi.org/10.1038/s41586-023-06812-z)）。 最后一张图使用 [Allen WMB-10X 2024 年 11 月版细胞注释](https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv)，在映射完成后按参考细胞编号关联。
 
 ```python
 cache = Path(os.getenv("SMK_RAW", "raw")).resolve()
@@ -63,6 +63,13 @@ hpf_url = "https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/expression_
 subset = cache / "WMB_HPF_30000_seed50.npz"
 if not subset.exists():
     sc = fetch("WMB-10Xv3-HPF-raw.h5ad", hpf_url, 7409633208)
+atlas = cache / "HPF_WMB_20241115_seed50.csv"
+if not atlas.exists():
+    source = fetch(
+        "cell_metadata_with_cluster_annotation.csv",
+        "https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv",
+        1386430541,
+    )
 ```
 
 ## 读取与预处理
@@ -351,26 +358,54 @@ assert (
 )
 print(refined.location_status.value_counts().to_string())
 
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.5), layout="constrained")
-for ax, title in zip(axes, ["Assigned spot centers", "Inferred nuclear coordinates"]):
-    ax.imshow(detail, interpolation="nearest", extent=zoom)
+from matplotlib.patches import Circle
+
+colors = ["#52e6ff", "#ffb451", "#f484ce", "#9bea7a"]
+centers = loc.loc[query.obs_names, [5, 4]]
+selected = centers[
+    centers[5].between(10700, 11100) & centers[4].between(5500, 6190)
+].sort_values(4)
+assert len(selected) == len(colors)
+fig, axes = plt.subplots(1, 2, figsize=(12, 6.8), layout="constrained")
+for side, ax in enumerate(axes):
+    ax.imshow(
+        dapi[1210:2020, 770:1380],
+        extent=(10570, 11180, 6270, 5460),
+        cmap="gray",
+        interpolation="nearest",
+        vmin=2200,
+        vmax=105000,
+    )
     ax.set_autoscale_on(False)
     ax.axis("off")
-    ax.set_title(title)
-    bar(ax, zoom[0] + 24, zoom[2] - 22, 25)
-xy = loc.loc[refined.spatial_id, [5, 4]].to_numpy()
-axes[0].scatter(*xy.T, s=26, color="cyan")
-axes[1].scatter(
-    refined.x,
-    refined.y,
-    c=refined.cell_type.astype(int),
-    cmap="tab10",
-    vmin=0,
-    vmax=9,
-    s=16,
-    edgecolors="white",
-    linewidths=0.4,
-)
+    for (sid, (x, y)), color in zip(selected.iterrows(), colors):
+        cells = refined[refined.spatial_id == sid]
+        ax.add_patch(
+            Circle(
+                (x, y),
+                scale["spot_diameter_fullres"] / 2,
+                fill=False,
+                edgecolor=color,
+                lw=2,
+                ls="-" if side == 0 else "--",
+            )
+        )
+        if side == 0:
+            ax.scatter(x, y, s=660, c=color, edgecolor="#101726", lw=1.5)
+            ax.text(
+                x, y, str(len(cells)), ha="center", va="center", fontsize=15, weight="bold"
+            )
+        else:
+            ax.scatter(cells.x, cells.y, s=75, color=color, edgecolor="#0b1020", lw=1.3)
+    bar(ax, 10610, 6235, 25)
+    ax.set_title(
+        [
+            "Spot centers  ·  assigned cell counts",
+            "Inferred coordinates  ·  one dot per cell",
+        ][side],
+        fontsize=14,
+        pad=10,
+    )
 plt.show()
 ```
 
@@ -431,3 +466,145 @@ plt.show()
 ```
 
 ![Visium 核位置推断 图 5](_static/visium-figure-5.png)
+
+```python
+if not atlas.exists():
+    cols = ["cell_label", "class", "subclass", "neurotransmitter"]
+    chunks = pd.read_csv(source, usecols=cols, chunksize=100000)
+    annotation = pd.concat([c[c.cell_label.isin(reference.obs_names)] for c in chunks])
+    atlas.parent.mkdir(exist_ok=True, parents=True)
+    annotation.to_csv(atlas, index=False)
+annotation = pd.read_csv(atlas, index_col="cell_label")
+assert annotation.index.is_unique
+from matplotlib.colors import to_rgb
+from matplotlib.lines import Line2D
+
+names = {"016": "CA1 / ProS", "017": "CA3", "037": "Dentate gyrus"}
+palette = {
+    "CA1 / ProS": "#40ddff",
+    "CA3": "#ffab47",
+    "Dentate gyrus": "#ff69ae",
+    "Other / unannotated": "#9cacc1",
+}
+subclass = annotation.subclass.reindex(refined.reference_id)
+group = subclass.str.split().str[0].map(names).fillna("Other / unannotated")
+cells = refined.assign(population=group.to_numpy())
+assert len(cells) == len(group)
+colors = np.zeros((int(segmentation.labels.max()) + 1, 3))
+colors[cells.nucleus_id.astype(int)] = [to_rgb(palette[k]) for k in cells.population]
+
+fig = plt.figure(figsize=(14, 9.4), facecolor="#0b111c")
+grid = fig.add_gridspec(
+    3,
+    2,
+    left=0.026,
+    right=0.978,
+    top=0.89,
+    bottom=0.097,
+    width_ratios=[1.76, 1],
+    wspace=0.038,
+    hspace=0.19,
+)
+main = fig.add_subplot(grid[:, 0])
+main.imshow(
+    background.mean(axis=2) * 0.44,
+    extent=extent,
+    cmap="gray",
+    vmin=0,
+    vmax=1,
+    interpolation="nearest",
+)
+main.axis("off")
+main.set_autoscale_on(False)
+for key in reversed(palette):
+    subset = cells[cells.population == key]
+    other = key == "Other / unannotated"
+    main.scatter(
+        subset.x,
+        subset.y,
+        c=palette[key],
+        s=7 if other else 16,
+        alpha=0.66 if other else 1,
+        lw=0.28,
+        edgecolors="#080f16",
+    )
+bar(main, left + 180, bottom - 180, 250)
+fig.text(
+    0.032,
+    0.946,
+    "Hippocampus   /   single-cell mapping",
+    color="white",
+    fontsize=21,
+    weight="bold",
+)
+fig.text(
+    0.033,
+    0.911,
+    f"{len(cells):,} inferred cell positions   ·   Allen reference subclasses   ·   DAPI + NeuN",
+    color="#c8d4dd",
+    fontsize=12,
+)
+
+views = [
+    ("A", "CA1 / ProS", 12940, 6360),
+    ("B", "CA3", 13185, 9250),
+    ("C", "Dentate gyrus", 14170, 7580),
+]
+for i, (letter, key, cx, cy) in enumerate(views):
+    x, y = cx - 360, cy - 194
+    w, h = 720, 388
+    color = palette[key]
+    main.add_patch(Rectangle((x, y), w, h, fill=False, ec="white", lw=1.35))
+    main.text(
+        x - 32,
+        y - 30,
+        letter,
+        ha="right",
+        va="bottom",
+        fontsize=12,
+        weight="bold",
+        color="#0b111c",
+        bbox=dict(boxstyle="round,pad=.21", fc=color, ec="none"),
+    )
+    ax = fig.add_subplot(grid[i, 1])
+    region = np.s_[y - top : y - top + h, x - left : x - left + w]
+    tile = segmentation.labels[region]
+    rgb = composite(dapi[region], neun[region]).mean(axis=2, keepdims=True) * np.array(
+        [0.4, 0.45, 0.52]
+    )
+    mapped = colors[tile]
+    inside = mapped.any(axis=2) & ~find_boundaries(tile, mode="inner")
+    rgb[inside] = mapped[inside]
+    ax.imshow(rgb, extent=(x, x + w, y + h, y), interpolation="nearest")
+    ax.axis("off")
+    ax.set_title(
+        f"{letter}    {key}", loc="left", color=color, fontsize=13, weight="bold", pad=5
+    )
+    bar(ax, x + 25, y + h - 23, 25)
+handles = [
+    Line2D(
+        [],
+        [],
+        marker="o",
+        ms=9,
+        color=v,
+        ls="",
+        label=f"{k}   {sum(cells.population == k):,}",
+    )
+    for k, v in palette.items()
+]
+fig.legend(
+    handles=handles,
+    ncols=4,
+    loc="lower center",
+    bbox_to_anchor=(0.5, 0.019),
+    labelcolor="white",
+    frameon=False,
+    fontsize=12,
+    handletextpad=0.3,
+    columnspacing=1.5,
+)
+plt.show()
+```
+
+![Visium 核位置推断 图 6](_static/visium-figure-6.png)

@@ -274,7 +274,7 @@
 </section>
 <section id="id2">
 <h2>下载数据<a class="headerlink" href="#id2" title="链接到此标题。">¶</a></h2>
-<p>本教程使用 <a class="reference external" href="https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0">10x Genomics 成年小鼠脑冠状切片 1</a> 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 <a class="reference external" href="https://alleninstitute.github.io/abc_atlas_access/">Allen 脑细胞图谱</a> WMB-10Xv3（2023 年 6 月版，见 <a class="reference external" href="https://doi.org/10.1038/s41586-023-06812-z">Yao 等，Nature</a>）。</p>
+<p>本教程使用 <a class="reference external" href="https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0">10x Genomics 成年小鼠脑冠状切片 1</a> 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 <a class="reference external" href="https://alleninstitute.github.io/abc_atlas_access/">Allen 脑细胞图谱</a> WMB-10Xv3（2023 年 6 月版，见 <a class="reference external" href="https://doi.org/10.1038/s41586-023-06812-z">Yao 等，Nature</a>）。 最后一张图使用 <a class="reference external" href="https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv">Allen WMB-10X 2024 年 11 月版细胞注释</a>，在映射完成后按参考细胞编号关联。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cache</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"SMK_RAW"</span><span class="p">,</span> <span class="s2">"raw"</span><span class="p">))</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 <span class="n">cache</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
@@ -305,6 +305,13 @@
 <span class="n">subset</span> <span class="o">=</span> <span class="n">cache</span> <span class="o">/</span> <span class="s2">"WMB_HPF_30000_seed50.npz"</span>
 <span class="k">if</span> <span class="ow">not</span> <span class="n">subset</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
     <span class="n">sc</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span><span class="s2">"WMB-10Xv3-HPF-raw.h5ad"</span><span class="p">,</span> <span class="n">hpf_url</span><span class="p">,</span> <span class="mi">7409633208</span><span class="p">)</span>
+<span class="n">atlas</span> <span class="o">=</span> <span class="n">cache</span> <span class="o">/</span> <span class="s2">"HPF_WMB_20241115_seed50.csv"</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">atlas</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span>
+        <span class="s2">"cell_metadata_with_cluster_annotation.csv"</span><span class="p">,</span>
+        <span class="s2">"https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv"</span><span class="p">,</span>
+        <span class="mi">1386430541</span><span class="p">,</span>
+    <span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -588,26 +595,54 @@ Spots without nuclei: 18
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">refined</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
 
-<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mf">5.5</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s2">"constrained"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">title</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="p">[</span><span class="s2">"Assigned spot centers"</span><span class="p">,</span> <span class="s2">"Inferred nuclear coordinates"</span><span class="p">]):</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">detail</span><span class="p">,</span> <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">,</span> <span class="n">extent</span><span class="o">=</span><span class="n">zoom</span><span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.patches</span><span class="w"> </span><span class="kn">import</span> <span class="n">Circle</span>
+
+<span class="n">colors</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"#52e6ff"</span><span class="p">,</span> <span class="s2">"#ffb451"</span><span class="p">,</span> <span class="s2">"#f484ce"</span><span class="p">,</span> <span class="s2">"#9bea7a"</span><span class="p">]</span>
+<span class="n">centers</span> <span class="o">=</span> <span class="n">loc</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">query</span><span class="o">.</span><span class="n">obs_names</span><span class="p">,</span> <span class="p">[</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">]]</span>
+<span class="n">selected</span> <span class="o">=</span> <span class="n">centers</span><span class="p">[</span>
+    <span class="n">centers</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mi">10700</span><span class="p">,</span> <span class="mi">11100</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">centers</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mi">5500</span><span class="p">,</span> <span class="mi">6190</span><span class="p">)</span>
+<span class="p">]</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">colors</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mf">6.8</span><span class="p">),</span> <span class="n">layout</span><span class="o">=</span><span class="s2">"constrained"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">side</span><span class="p">,</span> <span class="n">ax</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">axes</span><span class="p">):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span>
+        <span class="n">dapi</span><span class="p">[</span><span class="mi">1210</span><span class="p">:</span><span class="mi">2020</span><span class="p">,</span> <span class="mi">770</span><span class="p">:</span><span class="mi">1380</span><span class="p">],</span>
+        <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="mi">10570</span><span class="p">,</span> <span class="mi">11180</span><span class="p">,</span> <span class="mi">6270</span><span class="p">,</span> <span class="mi">5460</span><span class="p">),</span>
+        <span class="n">cmap</span><span class="o">=</span><span class="s2">"gray"</span><span class="p">,</span>
+        <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">,</span>
+        <span class="n">vmin</span><span class="o">=</span><span class="mi">2200</span><span class="p">,</span>
+        <span class="n">vmax</span><span class="o">=</span><span class="mi">105000</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_autoscale_on</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">title</span><span class="p">)</span>
-    <span class="n">bar</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">zoom</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">24</span><span class="p">,</span> <span class="n">zoom</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="mi">22</span><span class="p">,</span> <span class="mi">25</span><span class="p">)</span>
-<span class="n">xy</span> <span class="o">=</span> <span class="n">loc</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span><span class="p">,</span> <span class="p">[</span><span class="mi">5</span><span class="p">,</span> <span class="mi">4</span><span class="p">]]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="o">*</span><span class="n">xy</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">26</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"cyan"</span><span class="p">)</span>
-<span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
-    <span class="n">refined</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
-    <span class="n">refined</span><span class="o">.</span><span class="n">y</span><span class="p">,</span>
-    <span class="n">c</span><span class="o">=</span><span class="n">refined</span><span class="o">.</span><span class="n">cell_type</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span>
-    <span class="n">cmap</span><span class="o">=</span><span class="s2">"tab10"</span><span class="p">,</span>
-    <span class="n">vmin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">vmax</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span>
-    <span class="n">s</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
-    <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span>
-    <span class="n">linewidths</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
-<span class="p">)</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)),</span> <span class="n">color</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">selected</span><span class="o">.</span><span class="n">iterrows</span><span class="p">(),</span> <span class="n">colors</span><span class="p">):</span>
+        <span class="n">cells</span> <span class="o">=</span> <span class="n">refined</span><span class="p">[</span><span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span> <span class="o">==</span> <span class="n">sid</span><span class="p">]</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">add_patch</span><span class="p">(</span>
+            <span class="n">Circle</span><span class="p">(</span>
+                <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span>
+                <span class="n">scale</span><span class="p">[</span><span class="s2">"spot_diameter_fullres"</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+                <span class="n">fill</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">edgecolor</span><span class="o">=</span><span class="n">color</span><span class="p">,</span>
+                <span class="n">lw</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                <span class="n">ls</span><span class="o">=</span><span class="s2">"-"</span> <span class="k">if</span> <span class="n">side</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">"--"</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">side</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">660</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"#101726"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.5</span><span class="p">)</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+                <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">)),</span> <span class="n">ha</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">va</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">"bold"</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">cells</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">cells</span><span class="o">.</span><span class="n">y</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">75</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"#0b1020"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.3</span><span class="p">)</span>
+    <span class="n">bar</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="mi">10610</span><span class="p">,</span> <span class="mi">6235</span><span class="p">,</span> <span class="mi">25</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="s2">"Spot centers  ·  assigned cell counts"</span><span class="p">,</span>
+            <span class="s2">"Inferred coordinates  ·  one dot per cell"</span><span class="p">,</span>
+        <span class="p">][</span><span class="n">side</span><span class="p">],</span>
+        <span class="n">fontsize</span><span class="o">=</span><span class="mi">14</span><span class="p">,</span>
+        <span class="n">pad</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+    <span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -665,6 +700,146 @@ inferred    4303
 </pre></div>
 </div>
 <p><img alt="Visium 核位置推断 图 5" src="_images/visium-figure-5.png" /></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="ow">not</span> <span class="n">atlas</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"cell_label"</span><span class="p">,</span> <span class="s2">"class"</span><span class="p">,</span> <span class="s2">"subclass"</span><span class="p">,</span> <span class="s2">"neurotransmitter"</span><span class="p">]</span>
+    <span class="n">chunks</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">usecols</span><span class="o">=</span><span class="n">cols</span><span class="p">,</span> <span class="n">chunksize</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
+    <span class="n">annotation</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">c</span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">cell_label</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">reference</span><span class="o">.</span><span class="n">obs_names</span><span class="p">)]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">])</span>
+    <span class="n">atlas</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">annotation</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">atlas</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">annotation</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">atlas</span><span class="p">,</span> <span class="n">index_col</span><span class="o">=</span><span class="s2">"cell_label"</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">annotation</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">is_unique</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">to_rgb</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>
+
+<span class="n">names</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"016"</span><span class="p">:</span> <span class="s2">"CA1 / ProS"</span><span class="p">,</span> <span class="s2">"017"</span><span class="p">:</span> <span class="s2">"CA3"</span><span class="p">,</span> <span class="s2">"037"</span><span class="p">:</span> <span class="s2">"Dentate gyrus"</span><span class="p">}</span>
+<span class="n">palette</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"CA1 / ProS"</span><span class="p">:</span> <span class="s2">"#40ddff"</span><span class="p">,</span>
+    <span class="s2">"CA3"</span><span class="p">:</span> <span class="s2">"#ffab47"</span><span class="p">,</span>
+    <span class="s2">"Dentate gyrus"</span><span class="p">:</span> <span class="s2">"#ff69ae"</span><span class="p">,</span>
+    <span class="s2">"Other / unannotated"</span><span class="p">:</span> <span class="s2">"#9cacc1"</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="n">subclass</span> <span class="o">=</span> <span class="n">annotation</span><span class="o">.</span><span class="n">subclass</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">refined</span><span class="o">.</span><span class="n">reference_id</span><span class="p">)</span>
+<span class="n">group</span> <span class="o">=</span> <span class="n">subclass</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">split</span><span class="p">()</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s2">"Other / unannotated"</span><span class="p">)</span>
+<span class="n">cells</span> <span class="o">=</span> <span class="n">refined</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">population</span><span class="o">=</span><span class="n">group</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span>
+<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+<span class="n">colors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">segmentation</span><span class="o">.</span><span class="n">labels</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">colors</span><span class="p">[</span><span class="n">cells</span><span class="o">.</span><span class="n">nucleus_id</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)]</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_rgb</span><span class="p">(</span><span class="n">palette</span><span class="p">[</span><span class="n">k</span><span class="p">])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">cells</span><span class="o">.</span><span class="n">population</span><span class="p">]</span>
+
+<span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mf">9.4</span><span class="p">),</span> <span class="n">facecolor</span><span class="o">=</span><span class="s2">"#0b111c"</span><span class="p">)</span>
+<span class="n">grid</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_gridspec</span><span class="p">(</span>
+    <span class="mi">3</span><span class="p">,</span>
+    <span class="mi">2</span><span class="p">,</span>
+    <span class="n">left</span><span class="o">=</span><span class="mf">0.026</span><span class="p">,</span>
+    <span class="n">right</span><span class="o">=</span><span class="mf">0.978</span><span class="p">,</span>
+    <span class="n">top</span><span class="o">=</span><span class="mf">0.89</span><span class="p">,</span>
+    <span class="n">bottom</span><span class="o">=</span><span class="mf">0.097</span><span class="p">,</span>
+    <span class="n">width_ratios</span><span class="o">=</span><span class="p">[</span><span class="mf">1.76</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span>
+    <span class="n">wspace</span><span class="o">=</span><span class="mf">0.038</span><span class="p">,</span>
+    <span class="n">hspace</span><span class="o">=</span><span class="mf">0.19</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">main</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="n">grid</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="n">main</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span>
+    <span class="n">background</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.44</span><span class="p">,</span>
+    <span class="n">extent</span><span class="o">=</span><span class="n">extent</span><span class="p">,</span>
+    <span class="n">cmap</span><span class="o">=</span><span class="s2">"gray"</span><span class="p">,</span>
+    <span class="n">vmin</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">vmax</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">main</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
+<span class="n">main</span><span class="o">.</span><span class="n">set_autoscale_on</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">palette</span><span class="p">):</span>
+    <span class="n">subset</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="n">cells</span><span class="o">.</span><span class="n">population</span> <span class="o">==</span> <span class="n">key</span><span class="p">]</span>
+    <span class="n">other</span> <span class="o">=</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"Other / unannotated"</span>
+    <span class="n">main</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+        <span class="n">subset</span><span class="o">.</span><span class="n">x</span><span class="p">,</span>
+        <span class="n">subset</span><span class="o">.</span><span class="n">y</span><span class="p">,</span>
+        <span class="n">c</span><span class="o">=</span><span class="n">palette</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+        <span class="n">s</span><span class="o">=</span><span class="mi">7</span> <span class="k">if</span> <span class="n">other</span> <span class="k">else</span> <span class="mi">16</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="o">=</span><span class="mf">0.66</span> <span class="k">if</span> <span class="n">other</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">lw</span><span class="o">=</span><span class="mf">0.28</span><span class="p">,</span>
+        <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"#080f16"</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="n">bar</span><span class="p">(</span><span class="n">main</span><span class="p">,</span> <span class="n">left</span> <span class="o">+</span> <span class="mi">180</span><span class="p">,</span> <span class="n">bottom</span> <span class="o">-</span> <span class="mi">180</span><span class="p">,</span> <span class="mi">250</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+    <span class="mf">0.032</span><span class="p">,</span>
+    <span class="mf">0.946</span><span class="p">,</span>
+    <span class="s2">"Hippocampus   /   single-cell mapping"</span><span class="p">,</span>
+    <span class="n">color</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span>
+    <span class="n">fontsize</span><span class="o">=</span><span class="mi">21</span><span class="p">,</span>
+    <span class="n">weight</span><span class="o">=</span><span class="s2">"bold"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+    <span class="mf">0.033</span><span class="p">,</span>
+    <span class="mf">0.911</span><span class="p">,</span>
+    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> inferred cell positions   ·   Allen reference subclasses   ·   DAPI + NeuN"</span><span class="p">,</span>
+    <span class="n">color</span><span class="o">=</span><span class="s2">"#c8d4dd"</span><span class="p">,</span>
+    <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">views</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"A"</span><span class="p">,</span> <span class="s2">"CA1 / ProS"</span><span class="p">,</span> <span class="mi">12940</span><span class="p">,</span> <span class="mi">6360</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"B"</span><span class="p">,</span> <span class="s2">"CA3"</span><span class="p">,</span> <span class="mi">13185</span><span class="p">,</span> <span class="mi">9250</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"C"</span><span class="p">,</span> <span class="s2">"Dentate gyrus"</span><span class="p">,</span> <span class="mi">14170</span><span class="p">,</span> <span class="mi">7580</span><span class="p">),</span>
+<span class="p">]</span>
+<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">letter</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">cx</span><span class="p">,</span> <span class="n">cy</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">views</span><span class="p">):</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">cx</span> <span class="o">-</span> <span class="mi">360</span><span class="p">,</span> <span class="n">cy</span> <span class="o">-</span> <span class="mi">194</span>
+    <span class="n">w</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="mi">720</span><span class="p">,</span> <span class="mi">388</span>
+    <span class="n">color</span> <span class="o">=</span> <span class="n">palette</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="n">main</span><span class="o">.</span><span class="n">add_patch</span><span class="p">(</span><span class="n">Rectangle</span><span class="p">((</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">ec</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.35</span><span class="p">))</span>
+    <span class="n">main</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+        <span class="n">x</span> <span class="o">-</span> <span class="mi">32</span><span class="p">,</span>
+        <span class="n">y</span> <span class="o">-</span> <span class="mi">30</span><span class="p">,</span>
+        <span class="n">letter</span><span class="p">,</span>
+        <span class="n">ha</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span>
+        <span class="n">va</span><span class="o">=</span><span class="s2">"bottom"</span><span class="p">,</span>
+        <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+        <span class="n">weight</span><span class="o">=</span><span class="s2">"bold"</span><span class="p">,</span>
+        <span class="n">color</span><span class="o">=</span><span class="s2">"#0b111c"</span><span class="p">,</span>
+        <span class="n">bbox</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">boxstyle</span><span class="o">=</span><span class="s2">"round,pad=.21"</span><span class="p">,</span> <span class="n">fc</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">ec</span><span class="o">=</span><span class="s2">"none"</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">ax</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+    <span class="n">region</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">s_</span><span class="p">[</span><span class="n">y</span> <span class="o">-</span> <span class="n">top</span> <span class="p">:</span> <span class="n">y</span> <span class="o">-</span> <span class="n">top</span> <span class="o">+</span> <span class="n">h</span><span class="p">,</span> <span class="n">x</span> <span class="o">-</span> <span class="n">left</span> <span class="p">:</span> <span class="n">x</span> <span class="o">-</span> <span class="n">left</span> <span class="o">+</span> <span class="n">w</span><span class="p">]</span>
+    <span class="n">tile</span> <span class="o">=</span> <span class="n">segmentation</span><span class="o">.</span><span class="n">labels</span><span class="p">[</span><span class="n">region</span><span class="p">]</span>
+    <span class="n">rgb</span> <span class="o">=</span> <span class="n">composite</span><span class="p">(</span><span class="n">dapi</span><span class="p">[</span><span class="n">region</span><span class="p">],</span> <span class="n">neun</span><span class="p">[</span><span class="n">region</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+        <span class="p">[</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">,</span> <span class="mf">0.52</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">mapped</span> <span class="o">=</span> <span class="n">colors</span><span class="p">[</span><span class="n">tile</span><span class="p">]</span>
+    <span class="n">inside</span> <span class="o">=</span> <span class="n">mapped</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">find_boundaries</span><span class="p">(</span><span class="n">tile</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"inner"</span><span class="p">)</span>
+    <span class="n">rgb</span><span class="p">[</span><span class="n">inside</span><span class="p">]</span> <span class="o">=</span> <span class="n">mapped</span><span class="p">[</span><span class="n">inside</span><span class="p">]</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">rgb</span><span class="p">,</span> <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">x</span> <span class="o">+</span> <span class="n">w</span><span class="p">,</span> <span class="n">y</span> <span class="o">+</span> <span class="n">h</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span> <span class="n">interpolation</span><span class="o">=</span><span class="s2">"nearest"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">letter</span><span class="si">}</span><span class="s2">    </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">13</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s2">"bold"</span><span class="p">,</span> <span class="n">pad</span><span class="o">=</span><span class="mi">5</span>
+    <span class="p">)</span>
+    <span class="n">bar</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">x</span> <span class="o">+</span> <span class="mi">25</span><span class="p">,</span> <span class="n">y</span> <span class="o">+</span> <span class="n">h</span> <span class="o">-</span> <span class="mi">23</span><span class="p">,</span> <span class="mi">25</span><span class="p">)</span>
+<span class="n">handles</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">Line2D</span><span class="p">(</span>
+        <span class="p">[],</span>
+        <span class="p">[],</span>
+        <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span>
+        <span class="n">ms</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span>
+        <span class="n">color</span><span class="o">=</span><span class="n">v</span><span class="p">,</span>
+        <span class="n">ls</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span>
+        <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">   </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">cells</span><span class="o">.</span><span class="n">population</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">k</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">palette</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+<span class="p">]</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
+    <span class="n">handles</span><span class="o">=</span><span class="n">handles</span><span class="p">,</span>
+    <span class="n">ncols</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">loc</span><span class="o">=</span><span class="s2">"lower center"</span><span class="p">,</span>
+    <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.019</span><span class="p">),</span>
+    <span class="n">labelcolor</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span>
+    <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">fontsize</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
+    <span class="n">handletextpad</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+    <span class="n">columnspacing</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><img alt="Visium 核位置推断 图 6" src="_images/visium-figure-6.png" /></p>
 </section>
 </section>
 
