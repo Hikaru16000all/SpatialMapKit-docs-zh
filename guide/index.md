@@ -17,6 +17,12 @@
 :img-top: _static/visium-figure-4.png
 :::
 
+:::{grid-item-card} 如何选择映射方法
+:link: mapping_methods
+:link-type: doc
+:img-top: _static/mapping_methods-figure-2.png
+:::
+
 :::{grid-item-card} 每个 spot 的细胞数估计与点内定位
 :link: localization
 :link-type: doc
@@ -79,6 +85,7 @@
 
 快速入门 · Visium <quick>
 小鼠海马 Visium 映射 <visium>
+如何选择映射方法 <mapping_methods>
 每个 spot 的细胞数估计与点内定位 <localization>
 Visium HD <hd>
 Stereo-seq <stereo>
