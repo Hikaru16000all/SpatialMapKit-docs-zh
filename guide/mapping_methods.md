@@ -1,6 +1,6 @@
 # 如何选择映射方法
 
-下列 24 种方法中，有 3 种可在新会话中直接通过 `smk.Mapping` 求解。本例在同一 Visium 视野运行这三种方法。其余 21 种的外部调用入口见运行映射部分。
+先按分配需求选择任务。本例中，三种方法共用一套 spot 容量，另外 21 种通过独立运行器按各自规则分配。两条流程使用相同的 P26 训练基因。
 
 ## 导入软件包
 
@@ -59,7 +59,9 @@ plt.show()
 
 ## 运行映射
 
-列出可处理混合 spot 的交互式方法，其中还包括原 24 种以外的方法。列表仅表示接口支持。完整运行前需安装下文两套可选运行环境。本例参考标签来自 RNA 聚类。
+### 指定每个 spot 的容量
+
+如果要指定每个 spot 分配多少个细胞，请选择 `spot_capacity`。本例用训练 RNA 估计一次容量，参考标签来自 RNA 聚类。目录列出接口支持的方法，也包括本篇之外的其他方法。
 
 ```python
 print([m["id"] for m in smk.methods.list(task="spot_capacity") if m["interactive"]])
@@ -118,103 +120,131 @@ print(len(tangram_refinement.assignments))
 570
 ```
 
-### 外部调用
+### 按各方法自己的规则分配
 
-以下列出上游软件的入口，本例未运行这些方法。点击方法名查看输入对象和参数。距离取最小值，相似度取最大值，嵌入结果还需要匹配步骤。如需接入 SpatialMapKit，可用 `smk.methods.register` 以新名称注册适配器，返回带 ID 的分配表或行对应 spot、列对应细胞的分数表，分数越大表示越匹配。`tangram` 已登记为文件工作流，与交互式求解器 `tangram_refinement` 分开。
+选择 `native` 通过独立运行器调用外部算法，无需提供容量。输入只包含训练基因计数、参考标签和空间坐标。同一参考细胞可能分配到多个 spot，也可能有 spot 未获得细胞。
+
+安装私有 H5AD 运行器套件（验证版本为 0.5.91）及所选方法的依赖。将 `SMK_NATIVE_RUNNERS` 指向包含 `run_<method>.py` 的目录，将 `SMK_NATIVE_PYTHON` 指向运行器的 Python 解释器。可按方法单独设置，例如 `SMK_TANGRAM_PYTHON`。Harmony、LIGER、Seurat Transfer、CellMap、Cell2Spatial 和 CMAP 需要相应 R 包。DEEPsc 需要 MATLAB。可通过 `rscript=` 或 `matlab=` 指定不在 PATH 中的可执行文件。
+
+运行器导出的配对可以来自原生分配，也可以由分数离散化得到。用 `mapped.provenance["strategy"]` 和 `mapped.provenance["primary_export"]` 查看分配策略和主输出。每个细胞与 spot 的配对只计一次。示例依次打印分配记录数和有细胞的 spot 数。
+
+下面以 Tangram 为例。每个方法条目都给出了可替换的调用。
+
+本 Notebook 运行 Pearson、CytoSPACE、Tangram Refinement 和 Tangram。全部 21 种 native 调用另在该视野逐一验证。Windows 下 CellMap 使用串行 R 调度。SIMO 和 SpaTrio 在 Scanpy 1.10.3 下使用新版随机位接口。DEEPsc 使用 `software/DEEPsc` 或 `SMK_DEEPSC_SOURCE` 指定的 MATLAB 源码。
+
+```python
+native = smk.Mapping(reference, query, task="native").prepare(features=genes)
+print([m["id"] for m in smk.methods.list(task="native")])
+```
+
+```text
+['tangram', 'euclidean', 'spearman', 'spage', 'celloc', 'cellrefiner', 'come', 'novosparc', 'polyomino', 'simo', 'spaotsc', 'spatrio', 'stem', 'swot', 'harmony', 'liger', 'seurattransfer', 'cellmap', 'cell2spatial', 'cmap', 'deepsc']
+```
+
+```python
+mapped = native.solve(method="tangram")
+print(len(mapped.assignments), mapped.assignments.spatial_id.nunique())
+```
+
+```text
+570 127
+```
 
 #### 表达谱相似性
 
 **[Euclidean](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cdist.html)** · 表达量处于相近尺度时，选择表达向量距离最近的位置。
 
-`cdist(cells, spots, metric="euclidean")`
+`native.solve(method="euclidean")`
 
 **[Spearman](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html)** · 当跨平台的基因排序较稳定时，比较秩相关。大量并列零值会减少可用信息。
 
-`spearmanr(cell, spot).statistic`
+`native.solve(method="spearman")`
 
 #### 共享表示与锚点
 
 **[Harmony](https://github.com/immunogenomics/harmony)** · 当两种技术覆盖相似细胞群时，在联合 PCA 空间校正平台差异，再匹配近邻。
 
-`RunHarmony() → kNN`
+`native.solve(method="harmony")`
 
 **[LIGER](https://github.com/welch-lab/liger)** · 跨平台匹配前，分解共享表达程序和各平台特有的因子。
 
-`runINMF() → quantileNorm() → kNN`
+`native.solve(method="liger")`
 
 **[Seurat Transfer](https://github.com/satijalab/seurat)** · 通过参考与查询间的锚点转移细胞标签或表达量。
 
-`FindTransferAnchors() → TransferData()`
+`native.solve(method="seurattransfer")`
 
 **[SpaGE](https://github.com/tabdelaal/SpaGE)** · 对齐主方向后利用近邻细胞补充小基因面板未测的表达。
 
-`SpaGE()`
+`native.solve(method="spage")`
 
 #### 点位组成与区域约束
 
 **[Cell2Spatial](https://github.com/lihuamei/Cell2Spatial)** · 各处细胞密度不均时，估计混合 spot 的细胞数，再按相似性分配细胞。
 
-`runCell2Spatial()`
+`native.solve(method="cell2spatial")`
 
 **[CellMap](https://github.com/liuhong-jia/CellMap)** · 利用稳定基因估计容量，适用于多细胞 spot 的细胞分配。
 
-`CellMap()`
+`native.solve(method="cellmap")`
 
 **[CMAP](https://github.com/SuoLab-GZLab/CMAP)** · 组织分区清晰时，先划分空间域，再预测细胞所属区域。
 
-`doHMRF() → PredictDomain()`
+`native.solve(method="cmap")`
 
 **[Polyomino](https://github.com/JiekaiLab/Polyomino)** · 单个 spot 噪声较大时，利用多层区域约束确定细胞位置。
 
-`Polyomino.allocate() → spot_matrix`
+`native.solve(method="polyomino")`
 
 #### 最优传输与组织结构
 
 **[Celloc](https://github.com/wwYinYin/Celloc)** · 学习两种技术间的传输权重，用于恢复细胞位置或重建混合 spot。
 
-`paired_align()`
+`native.solve(method="celloc")`
 
 **[CellRefiner](https://github.com/XiangyuKuang/cellrefiner)** · 结合表达和几何关系做初始匹配，再用力学模型推断点内位置。
 
-`spatial_mapping()`
+`native.solve(method="cellrefiner")`
 
 **[novoSpaRc](https://github.com/rajewsky-lab/novosparc)** · 空间标记较少时，使表达距离结构与组织几何结构相符。
 
-`Tissue.reconstruct()`
+`native.solve(method="novosparc")`
 
 **[SIMO](https://github.com/ZJUFanLab/SIMO)** · 在空间多组学分析中同时匹配特征和邻域结构，放置单细胞。
 
-`alignment_1() → assign_coord_1()`
+`native.solve(method="simo")`
 
 **[SpaOTsc](https://github.com/zcang/SpaOTsc)** · 空间图谱只覆盖部分基因时，同时考虑标记基因一致性与空间距离。
 
-`spatial_sc.transport_plan()`
+`native.solve(method="spaotsc")`
 
 **[SpaTrio](https://github.com/ZJUFanLab/SpaTrio)** · 利用邻域结构和共享 RNA，为配对单细胞组学数据推断空间位置。
 
-`ot_alignment() → assign_coord()`
+`native.solve(method="spatrio")`
 
 **[SWOT](https://github.com/GaoLabXDU/SWOT)** · 同时需要点位组成和细胞位置时，利用空间信息对传输过程加权。
 
-`compute_transportplan() → swot_deconvolution() → swot_restruction()`
+`native.solve(method="swot")`
 
 #### 学习式映射与概率映射
 
 **[COME](https://github.com/cindyway/COME)** · 通过对比学习估计跨技术数据中各细胞对 spot 的贡献。
 
-`pretrain_ae() → MapNet → Coefficient`
+`native.solve(method="come")`
+
+在本例 P26 视野中，COME 将全部 1,250 个细胞分配到同一个 spot。扩大视野后，742 个 spot 中只有 2 个获得细胞。这两次分配不适合用于空间重建。
 
 **[DEEPsc](https://github.com/fmaseda/DEEPsc)** · 有空间图谱时，训练神经网络学习相似性，用于定位有噪声的细胞。
 
-`TrainDEEPsc → RunMatchingAlgorithms (MATLAB)`
+`native.solve(method="deepsc")`
 
 **[STEM](https://github.com/WhirlFirst/STEM)** · 通过迁移学习为单细胞 RNA 表达谱预测各 spot 权重。
 
-`SOmodel → netsc2st`
+`native.solve(method="stem")`
 
 **[Tangram](https://github.com/broadinstitute/Tangram)** · 优化细胞权重以重建空间 RNA，适用于把其他特征投影到空间。
 
-`tg.pp_adatas() → tg.map_cells_to_space()`
+`native.solve(method="tangram")`
 
 ## 转移特征
 
