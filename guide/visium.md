@@ -24,6 +24,7 @@ def fetch(name, url, size=None, interval=None):
     path = cache / name
     if not path.exists():
         part = run / (name + ".part")
+        part.parent.mkdir(parents=True,exist_ok=True)
         cmd = ["curl", "-fsSL", "--retry", "2", "--connect-timeout", "25"]
         if interval:
             cmd += ["--range", interval, "--max-filesize", str(size)]
@@ -51,16 +52,18 @@ SpatialMapKit 0.3.0
 
 ## 下载数据
 
-使用 [10x Genomics 小鼠肾脏 Visium 数据](https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Mouse_Kidney/V1_Mouse_Kidney_spatial.tar.gz)的计数矩阵、空间坐标及全分辨率 H&E 图像，以另一只小鼠的[肾脏 Visium HD 细胞级表达矩阵（GEO GSM10122935）](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10122935)作为参考。
+使用 [10x Genomics 人乳腺癌 Block A 第 2 张切片](https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-2-1-standard-1-1-0)的 Visium 数据及全分辨率 H&E 图像，以独立的 [P26 乳腺肿瘤 Xenium 数据（GEO GSM10116355）](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10116355)作为参考。
 
 ```python
-name='V1_Mouse_Kidney'
+name='V1_Breast_Cancer_Block_A_Section_2'
 url='https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/'+name+'/'+name+'_'
-raw=fetch(name+'_filtered_feature_bc_matrix.h5',url+'filtered_feature_bc_matrix.h5',11944462)
-archive=fetch(name+'_spatial.tar.gz',url+'spatial.tar.gz',7991948)
-tiff=fetch(name+'_image.tif',url+'image.tif',383393847)
-filename='GSM10122935_47822-8_cell_filtered_feature_cell_matrix.h5'
-sc=fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM10122nnn/GSM10122935/suppl/'+filename,59337925)
+folder=cache/name
+folder.mkdir(exist_ok=True)
+raw=fetch(name+'/counts.h5',url+'filtered_feature_bc_matrix.h5',28898028)
+archive=fetch(name+'/spatial.tar.gz',url+'spatial.tar.gz',10345453)
+tiff=fetch(name+'/image.tif',url+'image.tif',1763006484)
+filename='GSM10116355_P26_Xe5k_cell_feature_matrix.h5'
+sc=Path(os.environ['SMK_P26_COUNTS']) if 'SMK_P26_COUNTS' in os.environ else fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM10116nnn/GSM10116355/suppl/'+filename,167930832)
 ```
 
 ## 读取与预处理
@@ -71,25 +74,26 @@ def read_counts(path, selected=None):
         g=h['matrix']
         names=pd.Index(g['features/name'][:].astype(str))
         ids=g['barcodes'][:]
+        keep=(g['features/feature_type'][:]==b'Gene Expression') & ~names.duplicated(False)
         X=sp.csr_matrix((g['data'][:].astype(np.int32),g['indices'][:],g['indptr'][:]),
                         shape=tuple(g['shape'][:][::-1]))
         if selected is not None:
             ix=np.flatnonzero(pd.Index(ids).isin(selected.to_numpy(dtype=ids.dtype)))
             X,ids=X[ix],ids[ix]
-    obj=ad.AnnData(X,obs=pd.DataFrame(index=ids.astype(str)),var=pd.DataFrame(index=names))
+    obj=ad.AnnData(X[:,keep],obs=pd.DataFrame(index=ids.astype(str)),var=pd.DataFrame(index=names[keep]))
     obj.var_names_make_unique()
     return obj
 
-held='Kap Umod Gpx3 Aqp2 Aqp1 Egf Slc27a2 Pck1 Aldob Acsm2 Acy3 Tcn2 Lrp2 Miox Slc5a2 Calb1 Kcnj1 Slc12a3 Slc22a6 Clu Spp1 Atp6v1b1 Slc26a4 Krt8 Krt18 Igfbp7 Ass1 Fxyd2 Fth1 Selenop Atp1a1 Atp1b1 Itm2b Chpt1 Prdx5 Gpx1 Slc34a1 Cyp4b1 Akr1a1'.split()
+held='EPCAM KRT8 KRT19 KRT5 MUC1 ERBB2 CDH1 GATA3 FABP7 S100A8 S100A9 DCN LUM FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3E CD79A MS4A1 CD68 LYZ CXCL14 CXCL12 SFRP2 POSTN FAP LAMP1 TUBB LAPTM4B CCND1 HSPA8 LDHA GABRP APP TMEM123 KIF5B NOTCH2 EEF1G CDKN1B COL1A1 COL1A2 COL3A1 SPARC B2M HLA-DRB1 S100P MGP'.split()
 reference=read_counts(sc)
 query=read_counts(raw)
 shared=reference.var_names.intersection(query.var_names)
 held=[g for g in held if g in shared]
 training=shared.difference(held,sort=False)
 training=training[~training.str.replace(r'-[0-9]+$', '', regex=True).isin(held)]
-training=training[~training.str.startswith(('mt-','Rpl','Rps'))]
+training=training[~training.str.startswith(('MT-','RPL','RPS'))]
 depth=reference[:,training].X.sum(1).A1
-pool=np.argsort(-depth.astype(float))[:12000]
+pool=rng.choice(np.flatnonzero(depth>=300),15000,replace=False)
 reference=reference[pool].copy()
 total=reference[:,training].X.sum(0).A1
 genes=training[np.argsort(-total)[:1000]]
@@ -98,7 +102,7 @@ with tarfile.open(archive) as t:
     loc=pd.read_csv(t.extractfile('spatial/tissue_positions_list.csv'),header=None,index_col=0)
     sf=json.load(t.extractfile('spatial/scalefactors_json.json'))['tissue_hires_scalef']
 pixels=loc.loc[query.obs_names,[5,4]]*sf
-window=(735,730,1375,1370)
+window=(1010,490,1630,1110)
 use=pixels[5].between(window[0],window[2])&pixels[4].between(window[1],window[3])
 query=query[use.to_numpy()].copy()
 Q=query[:,genes].to_df()
@@ -113,7 +117,7 @@ query.obs[['array_row','array_col']]=loc.loc[query.obs_names,[2,3]].to_numpy()
 ```
 
 ```text
-(783, 1000) (12000, 1000)
+(851, 1000) (15000, 1000)
 ```
 
 ## 查看组织
@@ -152,7 +156,7 @@ assert Q.index.isin(xy.index).all()
 fig,axes=plt.subplots(1,2,figsize=(10,5))
 ax=axes[0]
 tissue(ax)
-ax.set_title('Mouse kidney · Visium')
+ax.set_title('Breast carcinoma · section 2 · Visium')
 x,y,u,w=window
 ax.add_patch(Rectangle((x,y),u-x,w-y,ec='cyan',lw=1.8,fill=False))
 
@@ -162,32 +166,37 @@ def tissue(ax):
  ax.axis('off')
 tissue(axes[1])
 axes[1].set_title('Selected field')
+cy,cx=6200,6200
+axes[1].add_patch(Rectangle(((cx-220)*sf+x-12,(cy-220)*sf+y-12),
+                             440*sf,440*sf,ec='cyan',lw=1.4,fill=False))
 plt.show()
 query.uns['spatial']={name:{'scalefactors':scale}}
 left,top,right,bottom=np.rint((np.array(window)+[-12,-12,12,12])/sf).astype(int)
 from skimage.color import rgb2hed
-crop=tifffile.imread(tiff,key=0)[top:bottom,left:right,:3]
-h=rgb2hed(crop)[:,:,0]
+crop=tifffile.imread(tiff,key=0)[top:bottom,left:right,:3].copy()
+h=np.empty(crop.shape[:2],dtype=np.float32)
+for i in range(0,len(h),256):
+    h[i:i+256]=rgb2hed(crop[i:i+256])[:,:,0]
 nuclear=np.clip(255*h/np.quantile(h,.998),0,255).astype('uint8')
-mask_file=os.getenv('SMK_KIDNEY_CPSAM_MASK')
+mask_file=os.getenv('SMK_SECTION2_MASK')
 if mask_file:
     mask=np.load(mask_file)['labels']
 else:
     from cellpose.models import CellposeModel
     detector=CellposeModel(gpu=True,pretrained_model='cpsam_v2')
-    mask=detector.eval(nuclear,diameter=14,batch_size=8,min_size=25)[0]
+    mask=detector.eval(nuclear,diameter=28,batch_size=8,min_size=85)[0]
 assert mask.shape==crop.shape[:2]
 segmentation=smk.pp.segment_cells(query,method='mask',labels=mask,
                                   scale=1,origin=(left,top))
-mid_y,mid_x=np.array(crop.shape[:2])//2
-ys,xs=slice(mid_y-420,mid_y+420),slice(mid_x-420,mid_x+420)
+mid_y,mid_x=cy,cx
+ys,xs=slice(mid_y-220,mid_y+220),slice(mid_x-220,mid_x+220)
 detail=crop[ys,xs]
 edges=find_boundaries(segmentation.labels[ys,xs],mode='inner')
 outlined=detail.copy()
 outlined[edges]=[0,245,220]
-fig,axes=plt.subplots(1,2,figsize=(11,5))
+fig,axes=plt.subplots(1,2,figsize=(11,5.5),layout='constrained')
 for ax,img,title in zip(axes,[detail,outlined],['H&E','Cellpose-SAM nuclei']):
-    ax.imshow(img)
+    ax.imshow(img,interpolation='none')
     ax.axis('off')
     ax.set_title(title)
 plt.show()
@@ -205,7 +214,7 @@ print(query.n_obs,capacity.sum())
 ```
 
 ```text
-(1438, 2) {'spot_diameter_fullres': 89.45675017406688, 'tissue_hires_scalef': 0.17699115, 'fiducial_diameter_fullres': 144.50705797349266, 'tissue_lowres_scalef': 0.053097345}
+(3987, 2) {'spot_diameter_fullres': 177.43096067628426, 'tissue_hires_scalef': 0.08250825, 'fiducial_diameter_fullres': 286.6192441693823, 'tissue_lowres_scalef': 0.024752475}
 ```
 
 ![Visium 核位置推断 图 1](_static/visium-figure-1.png)
@@ -213,13 +222,13 @@ print(query.n_obs,capacity.sum())
 ![Visium 核位置推断 图 2](_static/visium-figure-2.png)
 
 ```text
-Nuclei in spots: 2321
+Nuclei in spots: 3555
 ```
 
 ![Visium 核位置推断 图 3](_static/visium-figure-3.png)
 
 ```text
-783 3552
+851 3830
 ```
 
 ## 运行映射
@@ -258,7 +267,7 @@ assert located.nucleus_id.is_unique
 assert refined.loc[refined.nucleus_id.isna(),['x','y']].isna().all().all()
 fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
 for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
-    ax.imshow(detail,extent=(left+xs.start,left+xs.stop,top+ys.stop,top+ys.start))
+    ax.imshow(detail,interpolation='none',extent=(left+xs.start,left+xs.stop,top+ys.stop,top+ys.start))
     ax.set_autoscale_on(False)
     ax.axis('off')
     ax.set_title(title)
@@ -272,8 +281,8 @@ plt.show()
 
 ```text
 location_status
-inferred     1826
-unmatched    1726
+unmatched    1928
+inferred     1902
 ```
 
 ![Visium 核位置推断 图 4](_static/visium-figure-4.png)
@@ -291,13 +300,13 @@ print(f'{valid.sum()} / {len(valid)} spots with predictions')
 ```
 
 ```text
-782 / 783 spots with predictions
+851 / 851 spots with predictions
 ```
 
 ## 结果可视化
 
 ```python
-examples = ['Gpx3','Kap','Umod']
+examples = ['KRT19','CCND1','LDHA']
 assert set(examples) <= set(held) and not set(examples).intersection(genes)
 fig,axes=plt.subplots(2,3,figsize=(13,9),layout='constrained')
 for j,g in enumerate(examples):
