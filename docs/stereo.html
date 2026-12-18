@@ -247,7 +247,6 @@
 <h1>Stereo-seq：小鼠嗅球单细胞 RNA 转移<a class="headerlink" href="#stereo-seq-rna" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
-<p>用 SpatialMapKit 计算 RNA 相似度，用 Matplotlib 绘制细胞轮廓。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span><span class="o">,</span><span class="w"> </span><span class="nn">shutil</span><span class="o">,</span><span class="w"> </span><span class="nn">gzip</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -298,7 +297,6 @@
 </section>
 <section id="id3">
 <h2>读取与预处理<a class="headerlink" href="#id3" title="链接到此标题。">¶</a></h2>
-<p>过滤前排除所有测试基因，保留其余转录本数至少为 420 的细胞。在 (5100, 7200) 附近选取 2,600 个目标细胞，从其余细胞中不重复抽取 12,000 个参考细胞。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">gef</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
  <span class="n">g</span><span class="o">=</span><span class="n">f</span><span class="p">[</span><span class="s1">'cellBin'</span><span class="p">]</span>
  <span class="n">cells</span><span class="o">=</span><span class="n">g</span><span class="p">[</span><span class="s1">'cell'</span><span class="p">][:]</span>
@@ -330,7 +328,6 @@
 </section>
 <section id="id4">
 <h2>查看组织<a class="headerlink" href="#id4" title="链接到此标题。">¶</a></h2>
-<p>全貌图展示厂商的细胞分割，局部图显示目标细胞的总转录本数。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span><span class="o">,</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span><span class="o">,</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span><span class="o">,</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.patches</span><span class="w"> </span><span class="kn">import</span> <span class="n">Rectangle</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">PolyCollection</span>
@@ -379,7 +376,6 @@
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<p>在共享的 24 维 RNA 空间计算余弦相似度。每个目标细胞取最相似的 40 个参考细胞，用温度为 0.07 的 softmax 转换为权重。一个参考细胞可用于多个目标细胞，空间坐标不参与权重计算。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.decomposition</span><span class="w"> </span><span class="kn">import</span> <span class="n">PCA</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">threadpoolctl</span><span class="w"> </span><span class="kn">import</span> <span class="n">threadpool_limits</span>
@@ -403,7 +399,6 @@
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>用 RNA 映射权重为每个目标细胞转移留出基因计数。视野和示例基因 Apoe、Apod、Pcp4 均在探索阶段选定。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">toarray</span><span class="p">(),</span><span class="n">index</span><span class="o">=</span><span class="n">ids</span><span class="p">,</span><span class="n">columns</span><span class="o">=</span><span class="n">symbols</span><span class="p">[</span><span class="n">test</span><span class="p">])</span>
 <span class="n">obs</span><span class="o">=</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
 <span class="n">values</span><span class="o">=</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="n">idx</span><span class="p">]</span>
@@ -416,7 +411,6 @@
 </section>
 <section id="id7">
 <h2>结果可视化<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>在原始细胞轮廓上绘制计数。每个基因的两行图与局部放大图共用色标。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">compare</span><span class="p">(</span><span class="n">lower</span><span class="p">,</span><span class="n">upper</span><span class="p">):</span>
     <span class="n">fig</span><span class="p">,</span><span class="n">axes</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">,</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span><span class="mi">9</span><span class="p">),</span><span class="n">layout</span><span class="o">=</span><span class="s1">'constrained'</span><span class="p">)</span>
     <span class="n">cmap</span><span class="o">=</span><span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="s1">'counts'</span><span class="p">,[</span><span class="s1">'#dadfe2'</span><span class="p">,</span><span class="s1">'#59c5bb'</span><span class="p">,</span><span class="s1">'#057881'</span><span class="p">,</span><span class="s1">'#222255'</span><span class="p">,</span><span class="s1">'#301137'</span><span class="p">])</span>

@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-导入读取工具并设置原始数据缓存。
-
 ```python
 from pathlib import Path
 import os
@@ -37,8 +35,6 @@ with ThreadPoolExecutor(4) as pool:
 ```
 
 ## 读取与预处理
-
-按分割 ID 核对纵向翻转后的质心，留出 EPCAM 和 CD74。
 
 ```python
 from PIL import Image
@@ -87,8 +83,6 @@ st.obsm["spatial"] = a.set_index("cell_ID").loc[qids,["CenterX_local_px","Center
 
 ## 查看组织
 
-映射前查看原始视野。
-
 ```python
 from matplotlib.colors import Normalize
 from matplotlib.cm import ScalarMappable
@@ -104,15 +98,11 @@ plt.show()
 
 ## 运行映射
 
-仅用剩余 RNA 特征拟合。
-
 ```python
 run = smk.Mapping(ref,st).prepare().solve()
 ```
 
 ## 转移特征
-
-将两个留出基因的表达转移到目标细胞。
 
 ```python
 pred = run.transfer(r[markers]).to_df()
@@ -124,8 +114,6 @@ print(st.shape, ref.shape)
 ```
 
 ## 结果可视化
-
-在原始细胞分割图上绘制 EPCAM 和 CD74 的实测与转移计数。
 
 ```python
 fig, axes = plt.subplots(2,2,figsize=(12,8.6), layout="constrained")

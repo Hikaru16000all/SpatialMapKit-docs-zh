@@ -247,7 +247,6 @@
 <h1>ATAC 转移：黑色素瘤基因活性<a class="headerlink" href="#atac" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
-<p>准备 Python 环境。安装 R、Matrix 和 SeuratObject，确保可通过 PATH 调用 Rscript。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span><span class="o">,</span><span class="w"> </span><span class="nn">shutil</span><span class="o">,</span><span class="w"> </span><span class="nn">gzip</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -302,7 +301,6 @@
 </section>
 <section id="id3">
 <h2>读取与预处理<a class="headerlink" href="#id3" title="链接到此标题。">¶</a></h2>
-<p>按细胞核 ID 对齐 RNA、ATAC 峰和坐标。对每个基因，汇总峰中点落在最长编码转录本及其上游 2 kb 范围内的计数，按每万个峰计数归一化。用固定随机种子划分符合条件的细胞核。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scipy.io</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">io</span>
 
 <span class="n">rcode</span> <span class="o">=</span> <span class="s2">"""</span>
@@ -384,7 +382,6 @@ GGGCATGAGTGAACCT-1      49   14      4     2      2
 </section>
 <section id="id4">
 <h2>查看组织<a class="headerlink" href="#id4" title="链接到此标题。">¶</a></h2>
-<p>在完整空间坐标图中定位目标细胞核。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span><span class="n">ax</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="mi">5</span><span class="p">))</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="o">*</span><span class="n">all_xy</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">T</span><span class="p">,</span><span class="n">s</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">'#b4bcc8'</span><span class="p">,</span><span class="n">label</span><span class="o">=</span><span class="s1">'All nuclei'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="o">*</span><span class="n">xy</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">T</span><span class="p">,</span><span class="n">s</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">'#007778'</span><span class="p">,</span><span class="n">label</span><span class="o">=</span><span class="s1">'Query'</span><span class="p">)</span>
@@ -397,7 +394,6 @@ GGGCATGAGTGAACCT-1      49   14      4     2      2
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<p>仅用 RNA 为每个目标细胞核匹配一个不同的参考细胞核。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ad</span>
 
 <span class="n">ref</span> <span class="o">=</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">R</span><span class="p">)</span>
@@ -426,7 +422,6 @@ TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>转移探索性选出的三个靶标，并核对匹配来源的数值。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">transfer</span><span class="p">(</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">],</span> <span class="n">reduce</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">markers</span><span class="p">]</span>
 <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">pred</span><span class="p">,</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">reference_id</span><span class="p">,</span> <span class="n">markers</span><span class="p">],</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
 <span class="n">obs</span> <span class="o">=</span> <span class="n">truth</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">markers</span><span class="p">]</span>
@@ -435,7 +430,6 @@ TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1
 </section>
 <section id="id7">
 <h2>结果可视化<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>每列使用由实测和预测值共同确定的色标。灰色表示活性为零，每个点代表一个细胞核，未平滑。活性由 ATAC 计数推导。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">Normalize</span>
 <span class="n">fig</span><span class="p">,</span><span class="n">axes</span><span class="o">=</span><span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="mi">3</span><span class="p">,</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">13</span><span class="p">,</span><span class="mi">8</span><span class="p">),</span><span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">sharey</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">layout</span><span class="o">=</span><span class="s1">'constrained'</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">j</span><span class="p">,</span><span class="n">g</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">markers</span><span class="p">):</span>

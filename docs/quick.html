@@ -247,7 +247,6 @@
 <h1>快速入门 · Visium<a class="headerlink" href="#visium" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
-<p>导入本教程所需的软件包。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span><span class="o">,</span><span class="w"> </span><span class="nn">shutil</span><span class="o">,</span><span class="w"> </span><span class="nn">gzip</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -320,7 +319,6 @@
 </section>
 <section id="id3">
 <h2>读取与预处理<a class="headerlink" href="#id3" title="链接到此标题。">¶</a></h2>
-<p>预留一部分基因用于验证映射结果。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">counts</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
     <span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
         <span class="n">g</span><span class="o">=</span><span class="n">f</span><span class="p">[</span><span class="s1">'matrix'</span><span class="p">]</span>
@@ -360,7 +358,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">threadpoolctl</span><span class="w"> </span><span class="kn">import</span> <span class="n">threadpool_limits</span>
 
 <span class="n">query</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s1">'spatial'</span><span class="p">]</span> <span class="o">=</span> <span class="n">xy</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">query</span><span class="o">.</span><span class="n">obs_names</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="c1"># Use training RNA clusters as reference labels, without assigning cell type names.</span>
 <span class="k">with</span> <span class="n">threadpool_limits</span><span class="p">(</span><span class="n">limits</span><span class="o">=</span><span class="mi">2</span><span class="p">):</span>
     <span class="n">z</span><span class="o">=</span><span class="n">TruncatedSVD</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span><span class="n">random_state</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">normalize</span><span class="p">(</span><span class="n">reference</span><span class="p">[:,</span><span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">X</span><span class="p">))</span>
     <span class="n">labels</span><span class="o">=</span><span class="n">KMeans</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span><span class="n">n_init</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span><span class="n">random_state</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">fit_predict</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
@@ -394,7 +391,6 @@
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<p>本例使用 CytoSPACE 进行映射，并采用 CytoSPACE 估算器估计每个 spot 的细胞数量。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">capacity</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">estimate_cells_per_spot</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">'cytospace'</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">)</span>
 <span class="n">mapping</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="s1">'spot_capacity'</span><span class="p">)</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">mapping</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">,</span> <span class="n">capacity</span><span class="o">=</span><span class="n">capacity</span><span class="p">)</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s1">'cytospace'</span><span class="p">)</span>
@@ -407,8 +403,7 @@
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Illustrative genes selected during exploration.</span>
-<span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'VIM'</span><span class="p">,</span><span class="s1">'EPCAM'</span><span class="p">,</span><span class="s1">'KRT5'</span><span class="p">]</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'VIM'</span><span class="p">,</span><span class="s1">'EPCAM'</span><span class="p">,</span><span class="s1">'KRT5'</span><span class="p">]</span>
 <span class="n">obs</span><span class="o">=</span><span class="n">query</span><span class="p">[:,</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
 <span class="n">prediction</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">reconstruct</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">test</span><span class="p">),</span><span class="n">reduce</span><span class="o">=</span><span class="s1">'sum'</span><span class="p">)</span>
 <span class="n">pred</span><span class="o">=</span><span class="n">prediction</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
@@ -421,7 +416,6 @@
 </section>
 <section id="id7">
 <h2>结果可视化<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>绘制实测与预测的基因表达空间分布。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">overlay</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span><span class="n">frame</span><span class="p">,</span><span class="n">g</span><span class="p">,</span><span class="n">norm</span><span class="p">):</span>
  <span class="n">co</span><span class="o">=</span><span class="n">xy</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
  <span class="n">r</span><span class="o">=</span><span class="n">scale</span><span class="p">[</span><span class="s2">"spot_diameter_fullres"</span><span class="p">]</span><span class="o">*</span><span class="n">scale</span><span class="p">[</span><span class="s2">"regist_target_img_scalef"</span><span class="p">]</span><span class="o">/</span><span class="mi">2</span>

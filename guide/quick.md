@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-导入本教程所需的软件包。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -80,8 +78,6 @@ sc=geo('GSM10116355_P26_Xe5k_cell_feature_matrix.h5',167930832)
 
 ## 读取与预处理
 
-预留一部分基因用于验证映射结果。
-
 ```python
 def counts(path):
     with h5py.File(path) as f:
@@ -122,7 +118,6 @@ from sklearn.preprocessing import normalize
 from threadpoolctl import threadpool_limits
 
 query.obsm['spatial'] = xy.loc[query.obs_names].to_numpy()
-# Use training RNA clusters as reference labels, without assigning cell type names.
 with threadpool_limits(limits=2):
     z=TruncatedSVD(20,random_state=50).fit_transform(normalize(reference[:,genes].X))
     labels=KMeans(8,n_init=5,random_state=50).fit_predict(z)
@@ -157,8 +152,6 @@ plt.show()
 
 ## 运行映射
 
-本例使用 CytoSPACE 进行映射，并采用 CytoSPACE 估算器估计每个 spot 的细胞数量。
-
 ```python
 capacity = smk.pp.estimate_cells_per_spot(query, method='cytospace', features=genes)
 mapping = smk.Mapping(reference, query, task='spot_capacity')
@@ -173,7 +166,6 @@ print(len(result.assignments))
 ## 转移特征
 
 ```python
-# Illustrative genes selected during exploration.
 markers = ['VIM','EPCAM','KRT5']
 obs=query[:,test].to_df()
 prediction=result.reconstruct(features=list(test),reduce='sum')
@@ -185,8 +177,6 @@ assert obs.index.equals(pred.index) and set(markers).issubset(obs.columns)
 ```
 
 ## 结果可视化
-
-绘制实测与预测的基因表达空间分布。
 
 ```python
 def overlay(ax,frame,g,norm):

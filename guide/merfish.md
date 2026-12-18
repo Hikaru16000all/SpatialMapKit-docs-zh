@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-导入读取工具并设置原始数据缓存。
-
 ```python
 from pathlib import Path
 import os, subprocess
@@ -43,8 +41,6 @@ photo = download("DAPI_Overview.tif", base+"DAPI_Overview.tif", 841150632)
 ```
 
 ## 读取与预处理
-
-用 1,500 个细胞估计 DAPI 坐标变换，另取 899 个细胞质心与平移对照比较。排除训练 RNA 总计数为零的细胞。
 
 ```python
 table = pd.read_csv(file)
@@ -98,8 +94,6 @@ Excluded for zero training counts: 23
 
 ## 查看组织
 
-映射前查看原始视野。
-
 ```python
 plt.figure(figsize=(6,6))
 plt.imshow(field,cmap="bone",vmin=0,vmax=np.percentile(field,99.7))
@@ -111,15 +105,11 @@ plt.show()
 
 ## 运行映射
 
-仅用剩余 RNA 特征拟合。
-
 ```python
 run = smk.Mapping(ref,st).prepare().solve()
 ```
 
 ## 转移特征
-
-将两个留出基因的表达转移到目标细胞。
 
 ```python
 assay = table[markers].set_axis(counts.index)
@@ -128,8 +118,6 @@ predicted = run.transfer(assay.loc[ref.obs_names]).to_df()
 ```
 
 ## 结果可视化
-
-圆环表示检出转录本。配准变换根据同一样本估计。
 
 ```python
 fig,axes = plt.subplots(1,3,figsize=(13,5.4),layout="constrained")

@@ -247,7 +247,6 @@
 <h1>蛋白质转移：肾癌组织<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h1>
 <section id="id2">
 <h2>导入软件包<a class="headerlink" href="#id2" title="链接到此标题。">¶</a></h2>
-<p>设置可写的缓存目录和独立的输出目录。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">sys</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span><span class="o">,</span><span class="w"> </span><span class="nn">shutil</span><span class="o">,</span><span class="w"> </span><span class="nn">gzip</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -318,7 +317,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="c1"># Extract only these two ZIP members. An existing vendor export also works.</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">extract_member</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">expected</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span> <span class="o">==</span> <span class="n">expected</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">path</span>
@@ -363,7 +361,6 @@
 </section>
 <section id="id4">
 <h2>读取与预处理<a class="headerlink" href="#id4" title="链接到此标题。">¶</a></h2>
-<p>将 RNA 与抗体计数分开。按细胞质心距离划分目标细胞和参考细胞，两组互不重叠。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">tenx</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
     <span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">h</span><span class="p">:</span>
         <span class="n">g</span> <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="s2">"matrix"</span><span class="p">]</span>
@@ -416,7 +413,6 @@ jffdfgfd-1       0     0      0      0      0
 </section>
 <section id="id5">
 <h2>查看组织<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<p>根据 OME 像素标定信息，在 DAPI 图像中定位目标视野。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">tifffile</span><span class="o">,</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">read_crop</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">box</span><span class="p">):</span>
@@ -473,7 +469,6 @@ jffdfgfd-1       0     0      0      0      0
 </section>
 <section id="id6">
 <h2>运行映射<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>用共享 RNA 的余弦相似度进行匹配，每个目标细胞对应一个不同的参考细胞。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ad</span>
 
 <span class="n">ref</span> <span class="o">=</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">R</span><span class="p">)</span>
@@ -502,7 +497,6 @@ jffdnkck-1   mglolmni-1
 </section>
 <section id="id7">
 <h2>转移特征<a class="headerlink" href="#id7" title="链接到此标题。">¶</a></h2>
-<p>按匹配的细胞 ID 转移抗体计数，逐项与来源细胞核对。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">transfer</span><span class="p">(</span><span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">markers</span><span class="p">],</span> <span class="n">reduce</span><span class="o">=</span><span class="s2">"mean"</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">markers</span><span class="p">]</span>
 <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">pred</span><span class="p">,</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">reference_id</span><span class="p">,</span> <span class="n">markers</span><span class="p">],</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">)</span>
 <span class="n">obs</span> <span class="o">=</span> <span class="n">truth</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">markers</span><span class="p">]</span>
@@ -511,7 +505,6 @@ jffdnkck-1   mglolmni-1
 </section>
 <section id="id8">
 <h2>结果可视化<a class="headerlink" href="#id8" title="链接到此标题。">¶</a></h2>
-<p>在 DAPI 底图上按原始边界绘制细胞。每个靶标的两行共用色标。抗体未参与映射，细胞来自同一张切片。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">boundaries</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">boundary_file</span><span class="p">)</span>
 <span class="n">selected</span> <span class="o">=</span> <span class="n">boundaries</span><span class="p">[</span><span class="n">boundaries</span><span class="o">.</span><span class="n">cell_id</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="p">)]</span>
 <span class="n">lookup</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span><span class="n">g</span><span class="p">[[</span><span class="s2">"vertex_x"</span><span class="p">,</span><span class="s2">"vertex_y"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span><span class="n">g</span> <span class="ow">in</span> <span class="n">selected</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"cell_id"</span><span class="p">)}</span>

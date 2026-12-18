@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-准备 Python 环境。安装 R、Matrix 和 SeuratObject，确保可通过 PATH 调用 Rscript。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -61,8 +59,6 @@ annotation=fetch("refGene.txt.gz","https://hgdownload.soe.ucsc.edu/goldenPath/hg
 ```
 
 ## 读取与预处理
-
-按细胞核 ID 对齐 RNA、ATAC 峰和坐标。对每个基因，汇总峰中点落在最长编码转录本及其上游 2 kb 范围内的计数，按每万个峰计数归一化。用固定随机种子划分符合条件的细胞核。
 
 ```python
 import scipy.io as io
@@ -150,8 +146,6 @@ GGGCATGAGTGAACCT-1      49   14      4     2      2
 
 ## 查看组织
 
-在完整空间坐标图中定位目标细胞核。
-
 ```python
 fig,ax=plt.subplots(figsize=(6,5))
 ax.scatter(*all_xy.values.T,s=5,color='#b4bcc8',label='All nuclei')
@@ -164,8 +158,6 @@ plt.show()
 ![ATAC 转移：黑色素瘤基因活性 图 1](_static/atac-figure-1.png)
 
 ## 运行映射
-
-仅用 RNA 为每个目标细胞核匹配一个不同的参考细胞核。
 
 ```python
 import anndata as ad
@@ -196,8 +188,6 @@ TGCGGTTCAGAAATGC-1  TTGTTGTTCCGCACAA-1
 
 ## 转移特征
 
-转移探索性选出的三个靶标，并核对匹配来源的数值。
-
 ```python
 pred = result.transfer(assay.loc[R.index], reduce="mean").to_df().loc[Q.index, markers]
 np.testing.assert_allclose(pred, assay.loc[m.reference_id, markers], atol=1e-6)
@@ -205,8 +195,6 @@ obs = truth.loc[Q.index, markers]
 ```
 
 ## 结果可视化
-
-每列使用由实测和预测值共同确定的色标。灰色表示活性为零，每个点代表一个细胞核，未平滑。活性由 ATAC 计数推导。
 
 ```python
 from matplotlib.colors import Normalize

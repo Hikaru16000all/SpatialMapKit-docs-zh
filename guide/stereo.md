@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-用 SpatialMapKit 计算 RNA 相似度，用 Matplotlib 绘制细胞轮廓。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -58,8 +56,6 @@ gef=fetch("FP200009107_E414.adjusted.cellbin.gef","https://demo.stomicsdb.tech/F
 
 ## 读取与预处理
 
-过滤前排除所有测试基因，保留其余转录本数至少为 420 的细胞。在 (5100, 7200) 附近选取 2,600 个目标细胞，从其余细胞中不重复抽取 12,000 个参考细胞。
-
 ```python
 with h5py.File(gef) as f:
  g=f['cellBin']
@@ -91,8 +87,6 @@ print(Q.shape,R.shape,len(test))
 ```
 
 ## 查看组织
-
-全貌图展示厂商的细胞分割，局部图显示目标细胞的总转录本数。
 
 ```python
 import pandas as pd, numpy as np, matplotlib.pyplot as plt, matplotlib as mpl
@@ -143,8 +137,6 @@ plt.show()
 
 ## 运行映射
 
-在共享的 24 维 RNA 空间计算余弦相似度。每个目标细胞取最相似的 40 个参考细胞，用温度为 0.07 的 softmax 转换为权重。一个参考细胞可用于多个目标细胞，空间坐标不参与权重计算。
-
 ```python
 from sklearn.preprocessing import normalize
 from sklearn.decomposition import PCA
@@ -169,8 +161,6 @@ print(weights.shape)
 
 ## 转移特征
 
-用 RNA 映射权重为每个目标细胞转移留出基因计数。视野和示例基因 Apoe、Apod、Pcp4 均在探索阶段选定。
-
 ```python
 assay=pd.DataFrame(X[:,test].toarray(),index=ids,columns=symbols[test])
 obs=assay.loc[Q.index]
@@ -182,8 +172,6 @@ assert set(markers).isdisjoint(symbols[genes])
 ```
 
 ## 结果可视化
-
-在原始细胞轮廓上绘制计数。每个基因的两行图与局部放大图共用色标。
 
 ```python
 def compare(lower,upper):

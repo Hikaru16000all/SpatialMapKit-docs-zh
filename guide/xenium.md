@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-设置可写的缓存目录和独立的输出目录。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -80,7 +78,6 @@ from xml.etree import ElementTree
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-# Extract only these two ZIP members. An existing vendor export also works.
 def extract_member(path, key, start, size, expected):
     if path.exists() and path.stat().st_size == expected:
         return path
@@ -124,8 +121,6 @@ print(overview.shape, pixel_size)
 ```
 
 ## 读取与预处理
-
-将 RNA 与抗体计数分开。按细胞质心距离划分目标细胞和参考细胞，两组互不重叠。
 
 ```python
 def tenx(path):
@@ -179,8 +174,6 @@ jffdfgfd-1       0     0      0      0      0
 ```
 
 ## 查看组织
-
-根据 OME 像素标定信息，在 DAPI 图像中定位目标视野。
 
 ```python
 import tifffile, numpy as np
@@ -239,8 +232,6 @@ plt.show()
 
 ## 运行映射
 
-用共享 RNA 的余弦相似度进行匹配，每个目标细胞对应一个不同的参考细胞。
-
 ```python
 import anndata as ad
 
@@ -270,8 +261,6 @@ jffdnkck-1   mglolmni-1
 
 ## 转移特征
 
-重建参与拟合的三个 RNA 特征。
-
 ```python
 markers=["PTPRC","HLA-DRA","CD68"]
 obs=Q[markers]
@@ -279,8 +268,6 @@ pred=result.reconstruct(features=markers).to_df().loc[obs.index]
 ```
 
 ## 结果可视化
-
-在 DAPI 底图上按原始边界绘制细胞。每列共用色标，这些基因参与了映射。
 
 ```python
 boundaries = pd.read_parquet(boundary_file)

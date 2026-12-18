@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-安装 bin2cell 0.3.5，为两个解压后的 Parquet 文件预留空间。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -88,8 +86,6 @@ reference_path=original(source,'cell_filtered_feature_cell_matrix.h5')
 
 ## 读取与预处理
 
-保留含 5–100 个网格的细胞。使用探索 Slc34a1、Slc12a1 和 Fxyd2 时选出的 460 µm 视野（第 3 行、第 12 列）。保留跨边界细胞的全部网格。用 Bin2cell 和已发表的掩膜汇总计数，对照公开矩阵核对计数，保留训练基因总计数为 50–3,000 的细胞。
-
 ```python
 def read_counts(path, selected=None):
     with h5py.File(path) as h:
@@ -112,7 +108,6 @@ def batches(path, columns):
     for chunk in pq.ParquetFile(local).iter_batches(batch_size=250000,columns=columns):
         yield chunk.to_pandas()
 
-# Keep whole cells, including those without published type annotations.
 parts=[]
 for a in batches(mapping_path,['square_002um','cell_id','in_cell']):
     a=a[a.in_cell & a.cell_id.notna()]
@@ -124,7 +119,6 @@ grid=pd.concat(parts,ignore_index=True)
 summary=grid.groupby('id').agg(row=('row','mean'),col=('col','mean'),size=('id','size'))
 summary=summary[summary['size'].between(5,100)]
 tile=(summary[['row','col']]//230).astype(int)
-# Choose a field by measured marker coexistence, before any mapping.
 screen=read_counts(check_path)
 available=pd.Index(screen.obs_names.str.slice(7,16).astype(int))
 tile=tile.loc[tile.index.intersection(available)]
@@ -148,7 +142,6 @@ scale=json.load(gzip.open(scale_path))
 assert scale['bin_size_um']==2
 bins.uns['spatial']={sample:{'scalefactors':scale.copy()}}
 codes,keys=pd.factorize(bins.obs.cell_id)
-# Published cell membership defines the segmentation on the original bin grid.
 centers = bins.obs.groupby('cell_id')[['pxl_col_in_fullres', 'pxl_row_in_fullres']].mean()
 centers.columns = ['x','y']
 segmentation = smk.pp.segment_cells(bins, method='centroids', centroids=centers.loc[keys], scale=1)
@@ -205,8 +198,6 @@ Withheld genes: ['Kap', 'Umod', 'Gpx3', 'Aqp2', 'Aqp1', 'Egf', 'Slc27a2', 'Pck1'
 
 ## 查看组织
 
-将全分辨率质心坐标换算到原图坐标系。
-
 ```python
 image=np.asarray(Image.open(gzip.open(image_path)))
 xy=query.obsm['spatial']*scale['tissue_hires_scalef']
@@ -229,8 +220,6 @@ plt.show()
 
 ## 运行映射
 
-从两个 RNA 矩阵排除整组测试基因。为每个重建细胞匹配不同的参考细胞，按样本给 ID 加前缀。
-
 ```python
 problem=smk.Mapping(reference[:,genes].copy(),query[:,genes].copy(),task='cell_unique')
 result=problem.prepare(features='shared').solve(method='cosine')
@@ -250,8 +239,6 @@ GSM10122934_47822-7:cellid_000207243-1  GSM10122935_47822-8:cellid_000010266-1
 
 ## 转移特征
 
-按匹配的细胞 ID 转移留出基因计数。使用探索阶段选出的 Kap、Gpx3 和 Umod 作为示例。
-
 ```python
 obs=query[:,held].to_df()
 pred=result.transfer(reference[:,held].to_df()).to_df().loc[query.obs_names]
@@ -261,8 +248,6 @@ assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
 ```
 
 ## 结果可视化
-
-在重建细胞对应的原始网格上绘制实测与转移的 RNA 分布，零值保持透明。
 
 ```python
 ids=query.obs_names.str.split(':').str[-1]
