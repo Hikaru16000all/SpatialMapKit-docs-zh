@@ -276,7 +276,6 @@
 <span class="n">symbols</span> <span class="o">=</span> <span class="n">section</span><span class="o">.</span><span class="n">var</span><span class="p">[</span><span class="s2">"symbol"</span><span class="p">]</span>
 <span class="n">reference</span><span class="p">,</span> <span class="n">query</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">training_pair</span><span class="p">(</span><span class="n">allen</span><span class="p">,</span> <span class="n">region</span><span class="p">,</span> <span class="n">train</span><span class="p">,</span> <span class="n">test</span><span class="p">,</span> <span class="n">symbols</span><span class="o">=</span><span class="n">symbols</span><span class="p">)</span>
 <span class="n">genes</span><span class="p">,</span> <span class="n">held</span> <span class="o">=</span> <span class="n">symbols</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">train</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">symbols</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">Q</span><span class="p">,</span> <span class="n">R</span> <span class="o">=</span> <span class="n">query</span><span class="p">[:,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">(),</span> <span class="n">reference</span><span class="p">[:,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
 <span class="n">panel</span> <span class="o">=</span> <span class="n">region</span><span class="p">[:,</span> <span class="o">~</span><span class="n">region</span><span class="o">.</span><span class="n">var</span><span class="o">.</span><span class="n">symbol</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">files</span><span class="o">.</span><span class="n">heldout</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">held</span><span class="p">))</span>
 </pre></div>
@@ -309,26 +308,11 @@
 <section id="id5">
 <h2>分割细胞核<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 该掩膜缓存、像素直径和裁剪范围仅适用于本例海马视野。</span>
-<span class="n">mask</span> <span class="o">=</span> <span class="n">files</span><span class="o">.</span><span class="n">cache</span> <span class="o">/</span> <span class="s2">"HPF_cpsam_v2_d25_min65.npz"</span>
-<span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-    <span class="n">segmentation</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">segment_cells</span><span class="p">(</span>
-        <span class="n">query</span><span class="p">,</span>
-        <span class="n">method</span><span class="o">=</span><span class="s2">"cellpose_sam"</span><span class="p">,</span>
-        <span class="n">image</span><span class="o">=</span><span class="n">dapi</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span>
-        <span class="n">scale</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-        <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">top</span><span class="p">),</span>
-        <span class="n">model</span><span class="o">=</span><span class="s2">"cpsam_v2"</span><span class="p">,</span>
-        <span class="n">diameter</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
-        <span class="n">min_size</span><span class="o">=</span><span class="mi">65</span><span class="p">,</span>
-        <span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">np</span><span class="o">.</span><span class="n">savez_compressed</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">segmentation</span><span class="o">.</span><span class="n">labels</span><span class="p">)</span>
-<span class="k">else</span><span class="p">:</span>
-    <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="k">as</span> <span class="n">data</span><span class="p">:</span>
-        <span class="k">assert</span> <span class="n">data</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="n">dapi</span><span class="o">.</span><span class="n">shape</span>
-        <span class="n">segmentation</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">segment_cells</span><span class="p">(</span>
-            <span class="n">query</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"mask"</span><span class="p">,</span> <span class="n">labels</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">],</span> <span class="n">scale</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">top</span><span class="p">)</span>
-        <span class="p">)</span>
+<span class="n">segmentation</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">segment_cells</span><span class="p">(</span>
+    <span class="n">query</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"cellpose_sam"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"cpsam_v2"</span><span class="p">,</span> <span class="n">image</span><span class="o">=</span><span class="n">dapi</span><span class="p">,</span>
+    <span class="n">origin</span><span class="o">=</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">top</span><span class="p">),</span> <span class="n">scale</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">min_size</span><span class="o">=</span><span class="mi">65</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">cache</span><span class="o">=</span><span class="n">files</span><span class="o">.</span><span class="n">cache</span> <span class="o">/</span> <span class="s2">"HPF_cpsam_v2_d25_min65.npz"</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">nuclear_outlines</span><span class="p">(</span><span class="n">dapi</span><span class="p">,</span> <span class="n">segmentation</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">800</span><span class="p">,</span> <span class="mi">1260</span><span class="p">,</span> <span class="mi">1480</span><span class="p">,</span> <span class="mi">1920</span><span class="p">),</span>
                          <span class="n">um_per_unit</span><span class="o">=</span><span class="n">um_per_px</span><span class="p">,</span> <span class="n">scale_bar</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Cellpose-SAM nuclei"</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
@@ -489,35 +473,10 @@ custom                         2                  20                   7        
 </section>
 <section id="id9">
 <h2>运行映射<a class="headerlink" href="#id9" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">assert</span> <span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">reference</span><span class="o">.</span><span class="n">obs_names</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">held</span><span class="p">)</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">R</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
-<span class="n">rna</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">center_rna</span><span class="p">(</span><span class="n">R</span><span class="p">)</span>
-<span class="n">st</span> <span class="o">=</span> <span class="n">query</span><span class="p">[:,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<span class="n">ref</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[:,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<span class="n">st</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">X</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">center_rna</span><span class="p">(</span><span class="n">Q</span><span class="p">),</span> <span class="n">rna</span>
-</pre></div>
-</div>
-<p><strong>注册中心化余弦相似度</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">centered_cosine</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">smk</span><span class="o">.</span><span class="n">methods</span><span class="o">.</span><span class="n">correlation_scores</span><span class="p">(</span>
-        <span class="n">problem</span><span class="o">.</span><span class="n">spatial</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">reference</span><span class="o">.</span><span class="n">X</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s2">"cosine"</span>
-    <span class="p">)</span>
-</pre></div>
-</div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">"centered_cosine"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="n">m</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">smk</span><span class="o">.</span><span class="n">methods</span><span class="o">.</span><span class="n">list</span><span class="p">()}:</span>
-    <span class="n">smk</span><span class="o">.</span><span class="n">methods</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-        <span class="s2">"centered_cosine"</span><span class="p">,</span> <span class="n">adapter</span><span class="o">=</span><span class="n">centered_cosine</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">"1"</span><span class="p">,</span> <span class="n">tasks</span><span class="o">=</span><span class="p">[</span><span class="s2">"spot_capacity"</span><span class="p">]</span>
-    <span class="p">)</span>
-</pre></div>
-</div>
 <p><strong>将参考细胞映射到空间位置</strong></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">st</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="s2">"spot_capacity"</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">prepare</span><span class="p">(</span>
-        <span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">,</span>
-        <span class="n">capacity</span><span class="o">=</span><span class="n">capacity</span><span class="p">,</span>
-        <span class="n">capacity_source</span><span class="o">=</span><span class="s2">"image_estimate"</span><span class="p">,</span>
-        <span class="n">transform</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span>
+    <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="s2">"spot_capacity"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">,</span> <span class="n">capacity</span><span class="o">=</span><span class="n">capacity</span><span class="p">)</span>
     <span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"centered_cosine"</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
 <span class="p">)</span>
 </pre></div>
@@ -535,9 +494,7 @@ custom                         2                  20                   7        
 <section id="id11">
 <h3>邻域方向<a class="headerlink" href="#id11" title="链接到此标题。">¶</a></h3>
 <p>如果一个细胞与东侧邻近 spot 的表达也很相似，就优先匹配偏东的核。需要保留候选分数并指定含义，本例分数越高表示越相似。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">direction</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span>
-    <span class="n">segmentation</span><span class="o">=</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood"</span><span class="p">,</span> <span class="n">semantics</span><span class="o">=</span><span class="s2">"similarity"</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">direction</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood"</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">direction</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
@@ -552,18 +509,7 @@ ambiguous       1
 <section id="id12">
 <h3>面积排序<a class="headerlink" href="#id12" title="链接到此标题。">¶</a></h3>
 <p>在每个 spot 内把 RNA 总量较高的细胞优先配给面积较大的核。这个假设无需邻域分数，但 RNA 总量与核面积未必同步变化。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">labels</span><span class="p">,</span> <span class="n">sizes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">segmentation</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">return_counts</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">positive</span> <span class="o">=</span> <span class="n">labels</span> <span class="o">&gt;</span> <span class="mi">0</span>
-<span class="n">area</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">sizes</span><span class="p">[</span><span class="n">positive</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">labels</span><span class="p">[</span><span class="n">positive</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">))</span>
-<span class="n">depth</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[:,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-</pre></div>
-</div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">by_area</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span>
-    <span class="n">segmentation</span><span class="o">=</span><span class="n">segmentation</span><span class="p">,</span>
-    <span class="n">method</span><span class="o">=</span><span class="s2">"area_rank"</span><span class="p">,</span>
-    <span class="n">object_area</span><span class="o">=</span><span class="n">area</span><span class="p">,</span>
-    <span class="n">reference_depth</span><span class="o">=</span><span class="n">depth</span><span class="p">,</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">by_area</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"area_rank"</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">by_area</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
@@ -579,51 +525,30 @@ low_information      43
 <section id="id13">
 <h3>邻域方向与面积排序<a class="headerlink" href="#id13" title="链接到此标题。">¶</a></h3>
 <p>同时考虑核与推断目标位置的距离，以及 RNA 总量和核面积的排名差。下图使用这种联合匹配的结果。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">refined</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span>
-    <span class="n">segmentation</span><span class="o">=</span><span class="n">segmentation</span><span class="p">,</span>
-    <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood_area"</span><span class="p">,</span>
-    <span class="n">semantics</span><span class="o">=</span><span class="s2">"similarity"</span><span class="p">,</span>
-    <span class="n">object_area</span><span class="o">=</span><span class="n">area</span><span class="p">,</span>
-    <span class="n">reference_depth</span><span class="o">=</span><span class="n">depth</span><span class="p">,</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">refined</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood_area"</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">assert</span> <span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">assignments</span><span class="o">.</span><span class="n">spatial_id</span><span class="p">)</span>
-<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">refined</span><span class="p">)</span> <span class="o">==</span> <span class="n">capacity</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="ow">and</span> <span class="n">refined</span><span class="o">.</span><span class="n">nucleus_id</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
-<span class="k">assert</span> <span class="n">refined</span><span class="o">.</span><span class="n">nucleus_id</span><span class="o">.</span><span class="n">is_unique</span>
-<span class="k">assert</span> <span class="p">(</span>
-    <span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
-    <span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">obs_names</span><span class="p">,</span> <span class="n">fill_value</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="n">capacity</span><span class="p">)</span>
-    <span class="o">.</span><span class="n">all</span><span class="p">()</span>
-<span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">refined</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
-<span class="k">for</span> <span class="n">positions</span> <span class="ow">in</span> <span class="p">(</span><span class="n">direction</span><span class="p">,</span> <span class="n">by_area</span><span class="p">,</span> <span class="n">refined</span><span class="p">):</span>
-    <span class="k">assert</span> <span class="n">positions</span><span class="o">.</span><span class="n">spatial_id</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">assignments</span><span class="o">.</span><span class="n">spatial_id</span><span class="p">)</span>
-    <span class="k">assert</span> <span class="n">positions</span><span class="o">.</span><span class="n">nucleus_id</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span><span class="o">.</span><span class="n">all</span><span class="p">()</span> <span class="ow">and</span> <span class="n">positions</span><span class="o">.</span><span class="n">nucleus_id</span><span class="o">.</span><span class="n">is_unique</span>
-<span class="nb">print</span><span class="p">(</span>
-    <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-        <span class="p">{</span>
-            <span class="s2">"direction"</span><span class="p">:</span> <span class="n">direction</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
-            <span class="s2">"area"</span><span class="p">:</span> <span class="n">by_area</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
-            <span class="s2">"joint"</span><span class="p">:</span> <span class="n">refined</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
-        <span class="p">}</span>
-    <span class="p">)</span>
-    <span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span> <span class="o">==</span> <span class="n">sid</span><span class="p">]</span>
-    <span class="o">.</span><span class="n">to_string</span><span class="p">()</span>
-<span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">refined</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">())</span>
+<span class="n">display</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+    <span class="s2">"Neighborhood"</span><span class="p">:</span> <span class="n">direction</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
+    <span class="s2">"Area rank"</span><span class="p">:</span> <span class="n">by_area</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
+    <span class="s2">"Joint"</span><span class="p">:</span> <span class="n">refined</span><span class="o">.</span><span class="n">nucleus_id</span><span class="p">,</span>
+<span class="p">})</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">refined</span><span class="o">.</span><span class="n">spatial_id</span> <span class="o">==</span> <span class="n">sid</span><span class="p">])</span>
 </pre></div>
 </div>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>location_status
 inferred    4303
-     direction  area joint
-1629      2864  2864  2864
-1630      3007  3134  3134
-1631      2940  2814  2814
-1632      3162  3045  3045
-1633      2814  2940  2940
-1634      3045  3162  3162
-1635      3134  3007  3007
+Name: count, dtype: int64
+</pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Neighborhood Area rank Joint
+1629         2864      2864  2864
+1630         3007      3134  3134
+1631         2940      2814  2814
+1632         3162      3045  3045
+1633         2814      2940  2940
+1634         3045      3162  3162
+1635         3134      3007  3007
 </pre></div>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 在海马视野内选取四个相邻 spot。</span>

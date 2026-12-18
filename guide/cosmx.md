@@ -55,7 +55,7 @@ plt.show()
 **将参考细胞映射到空间位置**
 
 ```python
-run = smk.Mapping(ref, st).prepare().solve()
+result = smk.Mapping(ref, st).prepare().solve(method="cosine")
 ```
 
 ## 转移特征
@@ -63,7 +63,7 @@ run = smk.Mapping(ref, st).prepare().solve()
 **按参考细胞 ID 转移特征**
 
 ```python
-pred = run.transfer(r[markers]).to_df()
+pred = result.transfer_frame(r, features=markers)
 ```
 
 ```python

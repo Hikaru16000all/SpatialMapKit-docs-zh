@@ -271,11 +271,11 @@
     <span class="n">cells</span><span class="p">,</span> <span class="n">heldout</span><span class="o">=</span><span class="n">files</span><span class="o">.</span><span class="n">heldout</span><span class="p">,</span> <span class="n">center</span><span class="o">=</span><span class="p">(</span><span class="mi">5100</span><span class="p">,</span> <span class="mi">7200</span><span class="p">),</span> <span class="n">min_counts</span><span class="o">=</span><span class="mi">420</span><span class="p">,</span>
     <span class="n">n_query</span><span class="o">=</span><span class="mi">2600</span><span class="p">,</span> <span class="n">n_reference</span><span class="o">=</span><span class="mi">12000</span><span class="p">,</span> <span class="n">n_genes</span><span class="o">=</span><span class="mi">1200</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">Q</span><span class="p">,</span> <span class="n">R</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="n">q</span><span class="p">,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">(),</span> <span class="n">cells</span><span class="p">[</span><span class="n">r</span><span class="p">,</span> <span class="n">genes</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">Q</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">R</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">test</span><span class="p">))</span>
+<span class="n">query</span><span class="p">,</span> <span class="n">reference</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="n">q</span><span class="p">],</span> <span class="n">cells</span><span class="p">[</span><span class="n">r</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">n_obs</span><span class="p">,</span> <span class="n">reference</span><span class="o">.</span><span class="n">n_obs</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">test</span><span class="p">))</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(2600, 1200) (12000, 1200) 48
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>2600 12000 48
 </pre></div>
 </div>
 </section>
@@ -294,54 +294,28 @@
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalize</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.decomposition</span><span class="w"> </span><span class="kn">import</span> <span class="n">PCA</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">threadpoolctl</span><span class="w"> </span><span class="kn">import</span> <span class="n">threadpool_limits</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.special</span><span class="w"> </span><span class="kn">import</span> <span class="n">softmax</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">transform</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
-    <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="mf">1e4</span> <span class="o">*</span> <span class="n">normalize</span><span class="p">(</span><span class="n">frame</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span> <span class="n">norm</span><span class="o">=</span><span class="s2">"l1"</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">((</span><span class="n">z</span> <span class="o">-</span> <span class="n">z</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="mf">0.35</span><span class="p">),</span> <span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
-</pre></div>
-</div>
 <p><strong>按相似度给候选细胞加权</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">threadpool_limits</span><span class="p">(</span><span class="n">limits</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
-    <span class="n">embedding</span> <span class="o">=</span> <span class="n">PCA</span><span class="p">(</span><span class="n">n_components</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span>
-        <span class="n">transform</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">Q</span><span class="p">,</span> <span class="n">R</span><span class="p">]))</span>
-    <span class="p">)</span>
-    <span class="n">scores</span><span class="p">,</span> <span class="n">support</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">methods</span><span class="o">.</span><span class="n">correlation_scores</span><span class="p">(</span>
-        <span class="n">embedding</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">Q</span><span class="p">)],</span> <span class="n">embedding</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">Q</span><span class="p">)</span> <span class="p">:],</span> <span class="n">metric</span><span class="o">=</span><span class="s2">"cosine"</span>
-    <span class="p">)</span>
-    <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">support</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-    <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argpartition</span><span class="p">(</span><span class="o">-</span><span class="n">scores</span><span class="p">,</span> <span class="mi">39</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="p">:</span><span class="mi">40</span><span class="p">]</span>
-    <span class="n">weights</span> <span class="o">=</span> <span class="n">softmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">take_along_axis</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">idx</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mf">0.07</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="p">(</span><span class="n">reference</span><span class="p">,</span> <span class="n">query</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="s2">"cell_weighted"</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">)</span>
+    <span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"pca_knn"</span><span class="p">,</span> <span class="n">n_components</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">n_neighbors</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.07</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+<span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">weights</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(2600, 40)
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(2600, 12000)
 </pre></div>
 </div>
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[:,</span> <span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
-<span class="n">obs</span> <span class="o">=</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
-<span class="n">values</span> <span class="o">=</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[</span><span class="n">idx</span><span class="p">]</span>
-</pre></div>
-</div>
-<p><strong>使用相同权重转移表达</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pred</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"ij,ijk-&gt;ik"</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">values</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span>
-<span class="p">)</span>
+<p><strong>按邻居权重重建留出基因表达</strong></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">obs</span><span class="p">,</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">expression_frames</span><span class="p">(</span><span class="n">test</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Apoe"</span><span class="p">,</span> <span class="s2">"Apod"</span><span class="p">,</span> <span class="s2">"Pcp4"</span><span class="p">]</span>
-<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span> <span class="ow">and</span> <span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="n">genes</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

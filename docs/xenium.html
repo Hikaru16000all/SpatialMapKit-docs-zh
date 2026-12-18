@@ -311,42 +311,29 @@ jffdfgfd-1       0     0      0      0      0
 </section>
 <section id="id5">
 <h2>运行映射<a class="headerlink" href="#id5" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ad</span>
-
-<span class="n">ref</span> <span class="o">=</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">R</span><span class="p">)</span>
-<span class="n">st</span> <span class="o">=</span> <span class="n">ad</span><span class="o">.</span><span class="n">AnnData</span><span class="p">(</span><span class="n">Q</span><span class="p">)</span>
-<span class="n">st</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"spatial"</span><span class="p">]</span> <span class="o">=</span> <span class="n">xy</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-</pre></div>
-</div>
 <p><strong>将参考细胞映射到空间位置</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">problem</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">st</span><span class="p">,</span> <span class="n">task</span><span class="o">=</span><span class="s2">"cell_unique"</span><span class="p">)</span>
-<span class="n">prepared</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="s2">"shared"</span><span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"cosine"</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">Mapping</span><span class="o">.</span><span class="n">from_frames</span><span class="p">(</span><span class="n">R</span><span class="p">,</span> <span class="n">Q</span><span class="p">,</span> <span class="n">xy</span><span class="o">=</span><span class="n">xy</span><span class="p">)</span><span class="o">.</span><span class="n">prepare</span><span class="p">()</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"cosine"</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">m</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">assignments</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"spatial_id"</span><span class="p">)</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">Q</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
-<span class="k">assert</span> <span class="n">m</span><span class="o">.</span><span class="n">reference_id</span><span class="o">.</span><span class="n">is_unique</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">reference_id</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">R</span><span class="o">.</span><span class="n">index</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
-<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">Q</span><span class="p">)</span>
-<span class="n">display</span><span class="p">(</span><span class="n">m</span><span class="p">[[</span><span class="s2">"reference_id"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">display</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">assignments</span><span class="p">[[</span><span class="s2">"spatial_id"</span><span class="p">,</span> <span class="s2">"reference_id"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">())</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>reference_id
-jffdliib-1   lppobgkl-1
-jffdmgnc-1   jjdlnkfi-1
-jffdfgfd-1   ihkglidh-1
-dheiaeag-1   cooiciib-1
-jffdnkck-1   mglolmni-1
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>spatial_id reference_id
+0  jffdliib-1   lppobgkl-1
+1  jffdmgnc-1   jjdlnkfi-1
+2  jffdfgfd-1   ihkglidh-1
+3  dheiaeag-1   cooiciib-1
+4  jffdnkck-1   mglolmni-1
 </pre></div>
 </div>
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"PTPRC"</span><span class="p">,</span> <span class="s2">"HLA-DRA"</span><span class="p">,</span> <span class="s2">"CD68"</span><span class="p">]</span>
-<span class="n">obs</span> <span class="o">=</span> <span class="n">Q</span><span class="p">[</span><span class="n">markers</span><span class="p">]</span>
 </pre></div>
 </div>
 <p><strong>重建参与映射的基因</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">reconstruct</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="p">]</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">obs</span><span class="p">,</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">expression_frames</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

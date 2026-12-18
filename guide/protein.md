@@ -76,36 +76,23 @@ plt.show()
 
 ## 运行映射
 
-```python
-import anndata as ad
-
-ref = ad.AnnData(R)
-st = ad.AnnData(Q)
-st.obsm["spatial"] = xy.to_numpy()
-```
-
 **将参考细胞映射到空间位置**
 
 ```python
-problem = smk.Mapping(ref, st, task="cell_unique")
-prepared = problem.prepare(features="shared")
-result = prepared.solve(method="cosine")
+result = smk.Mapping.from_frames(R, Q, xy=xy).prepare().solve(method="cosine")
 ```
 
 ```python
-m = result.assignments.set_index("spatial_id").loc[Q.index]
-assert m.reference_id.is_unique and m.reference_id.isin(R.index).all()
-assert len(m) == len(Q)
-display(m[["reference_id"]].head())
+display(result.assignments[["spatial_id", "reference_id"]].head())
 ```
 
 ```text
-reference_id
-jffdliib-1   lppobgkl-1
-jffdmgnc-1   jjdlnkfi-1
-jffdfgfd-1   ihkglidh-1
-dheiaeag-1   cooiciib-1
-jffdnkck-1   mglolmni-1
+spatial_id reference_id
+0  jffdliib-1   lppobgkl-1
+1  jffdmgnc-1   jjdlnkfi-1
+2  jffdfgfd-1   ihkglidh-1
+3  dheiaeag-1   cooiciib-1
+4  jffdnkck-1   mglolmni-1
 ```
 
 ## 转移特征
@@ -113,16 +100,8 @@ jffdnkck-1   mglolmni-1
 **按参考细胞 ID 转移特征**
 
 ```python
-pred = (
-    result.transfer(assay.loc[R.index, markers], reduce="mean")
-    .to_df()
-    .loc[Q.index, markers]
-)
-```
-
-```python
-np.testing.assert_allclose(pred, assay.loc[m.reference_id, markers], atol=1e-6)
-obs = truth.loc[Q.index, markers]
+pred = result.transfer_frame(assay, features=markers)
+obs = truth.loc[pred.index, markers]
 ```
 
 ## 结果可视化

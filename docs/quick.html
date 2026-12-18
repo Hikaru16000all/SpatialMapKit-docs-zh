@@ -317,18 +317,10 @@
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"VIM"</span><span class="p">,</span> <span class="s2">"EPCAM"</span><span class="p">,</span> <span class="s2">"KRT5"</span><span class="p">]</span>
-<span class="n">obs</span> <span class="o">=</span> <span class="n">query</span><span class="p">[:,</span> <span class="n">test</span><span class="p">]</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
 </pre></div>
 </div>
 <p><strong>重建留出基因表达</strong></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">prediction</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">reconstruct</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">test</span><span class="p">),</span> <span class="n">reduce</span><span class="o">=</span><span class="s2">"sum"</span><span class="p">)</span>
-</pre></div>
-</div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pred</span> <span class="o">=</span> <span class="n">prediction</span><span class="o">.</span><span class="n">to_df</span><span class="p">()</span>
-<span class="n">missing</span> <span class="o">=</span> <span class="o">~</span><span class="n">prediction</span><span class="o">.</span><span class="n">obs</span><span class="o">.</span><span class="n">prediction_valid</span>
-<span class="n">pred</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">missing</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
-<span class="n">obs</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="n">spots</span><span class="o">.</span><span class="n">var</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">test</span><span class="p">,</span> <span class="s2">"symbol"</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="k">assert</span> <span class="n">obs</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">set</span><span class="p">(</span><span class="n">markers</span><span class="p">)</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">obs</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">obs</span><span class="p">,</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">expression_frames</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="n">reduce</span><span class="o">=</span><span class="s2">"sum"</span><span class="p">,</span> <span class="n">symbols</span><span class="o">=</span><span class="n">spots</span><span class="o">.</span><span class="n">var</span><span class="p">[</span><span class="s2">"symbol"</span><span class="p">])</span>
 </pre></div>
 </div>
 </section>

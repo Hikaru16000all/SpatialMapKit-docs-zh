@@ -82,21 +82,12 @@ print(len(result.assignments))
 
 ```python
 markers = ["VIM", "EPCAM", "KRT5"]
-obs = query[:, test].to_df()
 ```
 
 **重建留出基因表达**
 
 ```python
-prediction = result.reconstruct(features=list(test), reduce="sum")
-```
-
-```python
-pred = prediction.to_df()
-missing = ~prediction.obs.prediction_valid
-pred.loc[missing, :] = np.nan
-obs.columns = pred.columns = spots.var.loc[test, "symbol"].to_numpy()
-assert obs.index.equals(pred.index) and set(markers).issubset(obs.columns)
+obs, pred = result.expression_frames(test, reduce="sum", symbols=spots.var["symbol"])
 ```
 
 ## 结果可视化

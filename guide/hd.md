@@ -72,20 +72,17 @@ plt.show()
 **将参考细胞映射到空间位置**
 
 ```python
-problem = smk.Mapping(
-    reference[:, genes].copy(), query[:, genes].copy(), task="cell_unique"
-)
-result = problem.prepare(features="shared").solve(method="cosine")
+result = smk.Mapping(reference, query).prepare(features=genes).solve(method="cosine")
 ```
 
 ```python
-links = result.assignments.set_index("spatial_id").loc[query.obs_names]
-assert links.reference_id.is_unique and len(links) == query.n_obs
+links = result.assignments.set_index("spatial_id")
 display(links[["reference_id"]].head())
 ```
 
 ```text
 reference_id
+spatial_id
 GSM10122934_47822-7:cellid_000207833-1  GSM10122935_47822-8:cellid_000073027-1
 GSM10122934_47822-7:cellid_000206197-1  GSM10122935_47822-8:cellid_000115880-1
 GSM10122934_47822-7:cellid_000207685-1  GSM10122935_47822-8:cellid_000174227-1
@@ -95,20 +92,14 @@ GSM10122934_47822-7:cellid_000207243-1  GSM10122935_47822-8:cellid_000010266-1
 
 ## 转移特征
 
-```python
-obs = query[:, held].to_df()
-```
-
-**按参考细胞 ID 转移特征**
+**在重建的单细胞上预测留出基因表达**
 
 ```python
-pred = result.transfer(reference[:, held].to_df()).to_df().loc[query.obs_names]
+obs, pred = result.expression_frames(held)
 ```
 
 ```python
-np.testing.assert_allclose(pred, reference[links.reference_id, held].to_df())
 markers = ["Kap", "Gpx3", "Umod"]
-assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
 ```
 
 ## 结果可视化
