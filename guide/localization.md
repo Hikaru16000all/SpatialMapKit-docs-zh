@@ -274,7 +274,7 @@ print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spo
 
 ### 坐标代表什么？
 
-原项目有八种坐标策略。五种从已分配的 spot 出发，三种直接预测整张切片上的位置。另有一项实验对空间坐标做加权平均。以下是历史方案，不能把表中的名称直接传给 `refine_coordinates()`。
+原项目有八种坐标策略。五种从已分配的 spot 出发，三种直接预测整张切片上的位置。另有一项实验对空间坐标做加权平均。九种调用都无需提供分割核，完整示例见《连续细胞坐标》。
 
 #### 从已分配的 spot 出发
 
@@ -295,7 +295,7 @@ print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spo
 
 #### 匹配到分割核
 
-例如，`native.solve(method="cellrefiner")` 返回细胞与 spot 的配对，`refine_coordinates()` 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 `area_rank`。另外两种方法还需要候选分数。下面用同一批分配和分割核分别演示三种调用。
+例如，`native.solve(method="cellrefiner")` 返回细胞与 spot 的配对，另行调用 `result.refine_coordinates(method="cellrefiner")` 即可运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 `area_rank`。另外两种方法还需要候选分数。下面用同一批分配和分割核分别演示三种调用。
 
 ### 邻域方向
 

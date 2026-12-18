@@ -29,6 +29,12 @@
 :img-top: _static/localization-figure-4.png
 :::
 
+:::{grid-item-card} 连续细胞坐标
+:link: coordinates
+:link-type: doc
+:img-top: _static/coordinates-figure-2.png
+:::
+
 :::{grid-item-card} Visium HD
 :link: hd
 :link-type: doc
@@ -87,6 +93,7 @@
 小鼠海马 Visium 映射 <visium>
 如何选择映射方法 <mapping_methods>
 每个 spot 的细胞数估计与点内定位 <localization>
+连续细胞坐标 <coordinates>
 Visium HD <hd>
 Stereo-seq <stereo>
 Xenium <xenium>
