@@ -18,6 +18,7 @@ cache.mkdir(exist_ok=True, parents=True)
 run = Path(tempfile.mkdtemp(prefix="smk_", dir=".")).resolve()
 print("Run folder", run.name)
 %matplotlib inline
+plt.rcParams['figure.dpi']=140
 
 def fetch(name, url, size=None, interval=None):
     path = cache / name
@@ -80,7 +81,7 @@ def read_counts(path, selected=None):
     obj.var_names_make_unique()
     return obj
 
-held='EPCAM KRT8 KRT18 KRT19 KRT14 KRT5 MUC1 ERBB2 CDH1 TACSTD2 GATA3 SCGB2A2 FABP7 S100A8 S100A9 COL1A1 COL3A1 COL1A2 DCN LUM SPARC FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3D CD3E CD79A MS4A1 CD68 LYZ C1QA C1QB APOE IGKC JCHAIN IGHG1 IGHA1 CXCL14 CXCL12 MGP SFRP2 POSTN FAP'.split()
+held='EPCAM KRT8 KRT18 KRT19 KRT14 KRT5 MUC1 ERBB2 CDH1 TACSTD2 GATA3 SCGB2A2 FABP7 S100A8 S100A9 COL1A1 COL3A1 COL1A2 DCN LUM SPARC FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3D CD3E CD79A MS4A1 CD68 LYZ C1QA C1QB APOE IGKC JCHAIN IGHG1 IGHA1 CXCL14 CXCL12 MGP SFRP2 POSTN FAP FABP4 ADIPOQ SCD KRT7 KRT17 KRT16 KRT15 KRT23 KRT6A KRT81 KRT80 PIGR COL6A1 COL6A2 COL5A1 COL6A3 COL4A1 COL14A1 C3 CXCL13 IGHG3 IGHM IGLC2 IGHA2 IGHG4 IGHG2 B2M HLA-DRB1 S100P AGR2 TFF1 TFF3 AZGP1 FASN FDCSP MMP11 MMP2 MMP9 THBS1'.split()
 import scipy.io as sio
 with tarfile.open(sc) as t:
     def member(name):
@@ -91,6 +92,7 @@ with tarfile.open(sc) as t:
 names=pd.Index(features[1].str.removeprefix('GRCh38_'))
 valid=features[1].str.startswith('GRCh38_').values & (features[2].values=='Gene Expression') & ~names.duplicated(False)
 reference=ad.AnnData(matrix[:,valid],obs=pd.DataFrame(index='sc_'+ids.astype(str)),var=pd.DataFrame(index=names[valid]))
+del matrix
 query=read_counts(raw)
 shared=reference.var_names.intersection(query.var_names)
 held=[g for g in held if g in shared]
@@ -98,7 +100,7 @@ training=shared.difference(held,sort=False)
 training=training[~training.str.startswith(('MT-','RPL','RPS'))]
 depth=reference[:,training].X.sum(1).A1
 pool=np.flatnonzero(depth>=250)
-reference=reference[rng.choice(pool,min(2200,len(pool)),replace=False)].copy()
+reference=reference[pool].copy()
 total=reference[:,training].X.sum(0).A1
 genes=training[np.argsort(-total)[:1500]]
 assert len(held)>=30 and not genes.intersection(held).size
@@ -106,7 +108,7 @@ with tarfile.open(archive) as t:
     loc=pd.read_csv(t.extractfile('spatial/tissue_positions_list.csv'),header=None,index_col=0)
     sf=json.load(t.extractfile('spatial/scalefactors_json.json'))['tissue_hires_scalef']
 pixels=loc.loc[query.obs_names,[5,4]]*sf
-window=(1210,720,1410,950)
+window=(1010,530,1650,1170)
 use=pixels[5].between(window[0],window[2])&pixels[4].between(window[1],window[3])
 query=query[use.to_numpy()].copy()
 Q=query[:,genes].to_df()
@@ -121,7 +123,7 @@ query.obs[['array_row','array_col']]=loc.loc[query.obs_names,[2,3]].to_numpy()
 ```
 
 ```text
-(108, 1500) (2200, 1500)
+(934, 1500) (6170, 1500)
 ```
 
 ## 查看组织
@@ -146,7 +148,7 @@ with tarfile.open(archive) as t:
 xy=pos.loc[pos[1]==1,[5,4]]*scale["tissue_hires_scalef"]
 print(xy.shape,scale)
 def tissue(ax):
- ax.imshow(a)
+ ax.imshow(a,interpolation="nearest")
  ax.set(xlim=(xy[5].min()-80,xy[5].max()+80),ylim=(xy[4].max()+80,xy[4].min()-80))
  ax.axis("off")
 def overlay(ax,frame,g,norm):
@@ -154,8 +156,8 @@ def overlay(ax,frame,g,norm):
  r=scale["spot_diameter_fullres"]*scale["tissue_hires_scalef"]/2
  from matplotlib.collections import EllipseCollection
  v=frame[g].values
- colors=amber(norm(v));colors[:,3]=np.clip(np.where(v>0,.95,0),0,.95)
- ax.add_collection(EllipseCollection(2*r,2*r,0,units='xy',offsets=co,transOffset=ax.transData,facecolors=colors,linewidths=0))
+ colors=ink(norm(v));colors[:,3]=.98
+ ax.add_collection(EllipseCollection(3.25*r,3.25*r,0,units='xy',offsets=co,transOffset=ax.transData,facecolors=colors,linewidths=0))
 assert Q.index.isin(xy.index).all()
 fig,axes=plt.subplots(1,2,figsize=(10,5))
 ax=axes[0]
@@ -165,7 +167,7 @@ x,y,u,w=window
 ax.add_patch(Rectangle((x,y),u-x,w-y,ec='cyan',lw=1.8,fill=False))
 
 def tissue(ax):
- ax.imshow(a)
+ ax.imshow(a,interpolation="nearest")
  ax.set(xlim=(x-12,u+12),ylim=(w+12,y-12))
  ax.axis('off')
 tissue(axes[1])
@@ -175,18 +177,26 @@ query.uns['spatial']={name:{'scalefactors':scale}}
 left,top,right,bottom=np.rint((np.array(window)+[-12,-12,12,12])/sf).astype(int)
 crop=tifffile.memmap(tiff,mode='r')[top:bottom,left:right,:3]
 segmentation=smk.pp.segment_cells(query,method='stardist',image=crop,
-    scale=1,origin=(left,top),n_tiles=(4,4,1))
-edges=find_boundaries(segmentation.labels,mode='inner')
-outlined=crop.copy()
+    scale=1,origin=(left,top),n_tiles=(12,12,1))
+mid_y,mid_x=np.array(crop.shape[:2])//2
+ys,xs=slice(mid_y-740,mid_y+740),slice(mid_x-740,mid_x+740)
+detail=crop[ys,xs]
+edges=find_boundaries(segmentation.labels[ys,xs],mode='inner')
+outlined=detail.copy()
 outlined[edges]=[0,245,220]
 fig,axes=plt.subplots(1,2,figsize=(11,5))
-for ax,img,title in zip(axes,[crop,outlined],['H&E','StarDist nuclei']):
+for ax,img,title in zip(axes,[detail,outlined],['H&E','StarDist nuclei']):
     ax.imshow(img)
     ax.axis('off')
     ax.set_title(title)
 plt.show()
 capacity=smk.pp.estimate_cells_per_spot(query,method='segmentation',segmentation=segmentation)
-smk.pl.capacity(query,capacity)
+fig,ax=plt.subplots(figsize=(6,5))
+tissue(ax)
+ax.images[0].set_alpha(.35)
+coords=xy.loc[query.obs_names].values
+dots=ax.scatter(*coords.T,c=np.asarray(capacity),s=25,cmap='viridis')
+fig.colorbar(dots,ax=ax,label='Nuclei per spot',shrink=.8)
 plt.show()
 print(query.n_obs,capacity.sum())
 ```
@@ -202,22 +212,35 @@ print(query.n_obs,capacity.sum())
 ![Visium 核位置推断 图 3](_static/visium-figure-3.png)
 
 ```text
-108 461
+934 3834
 ```
 
 ## 运行映射
 
 ```python
-result=(smk.Mapping(reference,query,task='spot_capacity')
-        .prepare(features=genes,capacity=capacity)
-        .solve(method='tangram_refinement',seed=50))
+def center(frame):
+    rna=np.log1p(frame.div(frame.sum(1),axis=0)*10000)
+    return (rna-rna.mean()).to_numpy(dtype='float32')
+
+st=query[:,genes].copy()
+ref=reference[:,genes].copy()
+st.X,ref.X=center(Q),center(R)
+def centered_cosine(problem):
+    return smk.methods.correlation_scores(problem.spatial.X,problem.reference.X,metric='cosine')
+
+if 'centered_cosine' not in {m['id'] for m in smk.methods.list()}:
+    smk.methods.register('centered_cosine',adapter=centered_cosine,
+                     version='1',tasks=['spot_capacity'])
+result=(smk.Mapping(ref,st,task='spot_capacity')
+        .prepare(features=genes,capacity=capacity,transform=None)
+        .solve(method='centered_cosine',seed=50))
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
 area = pd.Series(sizes[positive], index=labels[positive].astype(str))
 depth = reference[:, genes].to_df().sum(axis=1)
 assert not set(held).intersection(genes)
 refined = result.refine_coordinates(
-    segmentation=segmentation, method='neighborhood_area',
+    segmentation=segmentation, method='neighborhood_area', semantics='similarity',
     object_area=area, reference_depth=depth,
 )
 assert refined.refinement_method.eq('neighborhood_area').all()
@@ -226,7 +249,8 @@ assert refined.spatial_id.equals(result.assignments.spatial_id)
 assert refined.nucleus_id.is_unique and refined.nucleus_id.notna().all()
 fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
 for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
-    ax.imshow(crop,extent=(left,right,bottom,top))
+    ax.imshow(detail,extent=(left+xs.start,left+xs.stop,top+ys.stop,top+ys.start))
+    ax.set_autoscale_on(False)
     ax.axis('off')
     ax.set_title(title)
 spot_xy=loc.loc[refined.spatial_id,[5,4]].to_numpy()
@@ -239,7 +263,7 @@ plt.show()
 
 ```text
 location_status
-inferred    461
+inferred    3834
 ```
 
 ![Visium 核位置推断 图 4](_static/visium-figure-4.png)
@@ -247,24 +271,28 @@ inferred    461
 ## 转移特征
 
 ```python
-prediction=result.reconstruct(features=list(held),reduce='sum')
+prediction=result.transfer(reference[:,held].to_df(),reduce='sum')
 valid=prediction.obs.prediction_valid
 obs=query[valid,held].to_df()
 pred=prediction[valid].to_df()
+assert obs.index.equals(pred.index)
 ```
 
 ## 结果可视化
 
 ```python
-fig,axes=plt.subplots(2,3,figsize=(12,8),layout='constrained')
-for j,g in enumerate(['EPCAM','CDH1','KRT19']):
+examples = ['B2M','GATA3','MGP']
+assert set(examples) <= set(held) and not set(examples).intersection(genes)
+fig,axes=plt.subplots(2,3,figsize=(13,9),layout='constrained')
+for j,g in enumerate(examples):
     for i,frame in enumerate([obs,pred]):
         ax=axes[i,j]
         tissue(ax)
-        values=np.log1p(frame[[g]])
-        overlay(ax,values,g,Normalize(0,max(float(values[g].quantile(.99)),1e-8)))
-        ax.set_title(g+(' · measured' if i==0 else ' · predicted'))
-    bar(fig,axes[:,j],Normalize(0,1),amber,'log(1 + counts) / panel P99')
+        ax.images[0].set_alpha(.32)
+        values=np.sqrt(frame[[g]])
+        overlay(ax,values,g,Normalize(0,float(values[g].quantile(.99)),clip=True))
+        ax.set_title(g+('  ·  Measured' if i==0 else '  ·  Predicted'))
+bar(fig,axes.ravel().tolist(),Normalize(0,1),ink,'Relative expression   ·   square root of counts / panel P99')
 plt.show()
 ```
 
