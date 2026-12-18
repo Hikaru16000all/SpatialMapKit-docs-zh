@@ -1,4 +1,4 @@
-# Visium 核位置推断
+# 小鼠海马 Visium 映射
 
 ## 导入软件包
 
@@ -14,8 +14,10 @@ from matplotlib.colors import Normalize, LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-from sklearn.cluster import KMeans
-from sklearn.preprocessing import normalize
+from sklearn.decomposition import PCA
+from umap import UMAP
+from matplotlib.colors import to_rgb
+from matplotlib.lines import Line2D
 from skimage.segmentation import find_boundaries
 import tifffile
 import spatialmapkit as smk
@@ -30,7 +32,7 @@ SpatialMapKit 0.3.1.dev0
 
 ## 下载数据
 
-本教程使用 [10x Genomics 成年小鼠脑冠状切片 1](https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0) 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 [Allen 脑细胞图谱](https://alleninstitute.github.io/abc_atlas_access/) WMB-10Xv3（2023 年 6 月版，见 [Yao 等，Nature](https://doi.org/10.1038/s41586-023-06812-z)）。 最后一张图使用 [Allen WMB-10X 2024 年 11 月版细胞注释](https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv)，在映射完成后按参考细胞编号关联。
+本教程使用 [10x Genomics 成年小鼠脑冠状切片 1](https://www.10xgenomics.com/datasets/adult-mouse-brain-section-1-coronal-stains-dapi-anti-neu-n-1-standard-1-1-0) 的 Visium RNA 计数和配准的 DAPI、NeuN 荧光图像。独立的海马结构区（HPF）单细胞参考数据来自 [Allen 脑细胞图谱](https://alleninstitute.github.io/abc_atlas_access/) WMB-10Xv3（2023 年 6 月版，见 [Yao 等，Nature](https://doi.org/10.1038/s41586-023-06812-z)）。 参考细胞 UMAP 和空间图使用 [Allen WMB-10X 2024 年 11 月版细胞注释](https://allen-brain-cell-atlas.s3.us-west-2.amazonaws.com/metadata/WMB-10X/20241115/views/cell_metadata_with_cluster_annotation.csv)，按参考细胞编号关联。UMAP 仅使用训练基因的表达量，颜色表示 Allen 提供的注释。
 
 ```python
 cache = Path(os.getenv("SMK_RAW", "raw")).resolve()
@@ -164,19 +166,165 @@ reference = ad.AnnData(
     obs=pd.DataFrame(index=labels),
     var=pd.DataFrame(index=symbols[cols]),
 )
+n_input = reference.n_obs
 reference = reference[np.asarray(reference[:, genes].X.sum(1)).ravel() > 0].copy()
 Q = query[:, genes].to_df()
 R = reference[:, genes].to_df()
 assert Q.sum(1).gt(0).all() and R.index.is_unique
-print(Q.shape, R.shape)
-reference.obs["cell_type"] = (
-    KMeans(8, n_init=2, random_state=50).fit_predict(normalize(R)).astype(str)
+print(f"Reference cells with training counts: {len(R):,} / {n_input:,}")
+print(f"Spots: {len(Q)}   Training genes: {len(genes):,}   Held-out genes: {len(held)}")
+```
+
+```text
+Reference cells with training counts: 30,000 / 30,000
+Spots: 543   Training genes: 1,200   Held-out genes: 95
+```
+
+### 关联参考细胞注释
+
+```python
+if not atlas.exists():
+    cols = ["cell_label", "class", "subclass", "neurotransmitter"]
+    chunks = pd.read_csv(source, usecols=cols, chunksize=100000)
+    annotation = pd.concat([c[c.cell_label.isin(reference.obs_names)] for c in chunks])
+    atlas.parent.mkdir(exist_ok=True, parents=True)
+    annotation.to_csv(atlas, index=False)
+annotation = pd.read_csv(atlas, index_col="cell_label")
+assert annotation.index.is_unique
+
+names = {"016": "CA1 / ProS", "017": "CA3", "037": "Dentate gyrus"}
+palette = {
+    "CA1 / ProS": "#40ddff",
+    "CA3": "#ffab47",
+    "Dentate gyrus": "#ff69ae",
+    "Other / unannotated": "#9cacc1",
+}
+reference.obs["allen_class"] = annotation["class"].reindex(reference.obs_names)
+reference.obs["allen_subclass"] = annotation["subclass"].reindex(reference.obs_names)
+subclass = reference.obs["allen_subclass"]
+code = subclass.str.split().str[0]
+assert set(names) <= set(code.dropna())
+reference.obs["population"] = code.map(names).fillna("Other / unannotated")
+print(f"Allen subclass matched by cell ID: {subclass.notna().sum():,} / {reference.n_obs:,}")
+print(f"Without subclass: {subclass.isna().sum():,}")
+print(subclass[code.isin(names)].value_counts().sort_index().to_string())
+```
+
+```text
+Allen subclass matched by cell ID: 29,902 / 30,000
+Without subclass: 98
+allen_subclass
+016 CA1-ProS Glut    2384
+017 CA3 Glut          495
+037 DG Glut          2371
+```
+
+### 用训练基因表达进行二维降维
+
+```python
+def center(frame):
+    rna = np.log1p(frame.div(frame.sum(1), axis=0) * 10000)
+    return (rna - rna.mean()).to_numpy(dtype="float32")
+
+
+assert R.index.equals(reference.obs_names) and not set(held).intersection(R.columns)
+rna = center(R)
+pca = PCA(n_components=40, svd_solver="randomized", random_state=50)
+pc = pca.fit_transform(rna)
+embedding = UMAP(
+    n_neighbors=20, min_dist=0.25, metric="cosine", random_state=50, n_jobs=1
+).fit_transform(pc)
+assert np.isfinite(embedding).all()
+reference.obsm["X_umap"] = embedding
+print(
+    f"{R.shape[1]:,} training genes → {pc.shape[1]} PCs → {embedding.shape[1]} UMAP dimensions"
 )
 ```
 
 ```text
-(543, 1200) (30000, 1200)
+1,200 training genes → 40 PCs → 2 UMAP dimensions
 ```
+
+```python
+major = (
+    reference.obs["allen_class"]
+    .str.split()
+    .str[0]
+    .map({"30": "Astro / ependymal", "31": "Oligo / OPC", "33": "Vascular", "34": "Immune"})
+)
+for family in ["Glut", "GABA"]:
+    major[reference.obs["allen_class"].str.endswith(family, na=False)] = family
+major = major.fillna("Other / unannotated")
+broad = {
+    "Glut": "#70b7ff",
+    "GABA": "#b995ff",
+    "Astro / ependymal": "#56dda9",
+    "Oligo / OPC": "#efb362",
+    "Vascular": "#fb81ac",
+    "Immune": "#ece67a",
+    "Other / unannotated": "#9cacc1",
+}
+fig, axes = plt.subplots(
+    1, 2, figsize=(14, 7.4), facecolor="#0b111c", sharex=True, sharey=True
+)
+fig.subplots_adjust(left=0.03, right=0.97, top=0.82, bottom=0.2, wspace=0.06)
+fig.text(
+    0.035,
+    0.93,
+    "Hippocampal reference   /   RNA UMAP",
+    fontsize=20,
+    color="white",
+    weight="bold",
+)
+fig.text(
+    0.036,
+    0.885,
+    f"{len(R):,} cells   ·   Allen Brain Cell Atlas   ·   WMB-10Xv3 HPF",
+    fontsize=12,
+    color="#bed0dd",
+)
+for ax, groups, colorset, title in zip(
+    axes,
+    [major, reference.obs.population],
+    [broad, palette],
+    ["Cell classes", "Subclasses highlighted on the spatial map"],
+):
+    ax.set_facecolor("#101b2a")
+    ax.set_title(title, loc="left", color="white", fontsize=13, pad=9)
+    for k, color in reversed(colorset.items()):
+        muted = k == "Other / unannotated"
+        points = embedding[groups.to_numpy() == k]
+        ax.scatter(
+            *points.T,
+            s=3 if muted else 5,
+            c=color,
+            alpha=0.22 if muted else 0.8,
+            linewidths=0,
+        )
+    ax.set(xticks=[], yticks=[], xlabel="UMAP 1", ylabel="UMAP 2")
+    ax.xaxis.label.set_color("#bed0dd")
+    ax.yaxis.label.set_color("#bed0dd")
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    handles = [
+        Line2D([], [], marker="o", ms=7, color=v, ls="", label=k)
+        for k, v in colorset.items()
+    ]
+    ax.legend(
+        handles=handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.085),
+        ncols=3 if len(handles) > 4 else 2,
+        frameon=False,
+        labelcolor="white",
+        fontsize=10,
+        columnspacing=1.15,
+        handletextpad=0.25,
+    )
+plt.show()
+```
+
+![小鼠海马 Visium 映射 图 1](_static/visium-figure-1.png)
 
 ## 查看组织
 
@@ -229,6 +377,13 @@ field(axes[1])
 axes[1].set_title("Hippocampal region  ·  DAPI + NeuN")
 bar(axes[1], left + 200, bottom - 200, 250)
 plt.show()
+```
+
+![小鼠海马 Visium 映射 图 2](_static/visium-figure-2.png)
+
+## 运行映射
+
+```python
 mask = cache / "HPF_cpsam_v2_d25_min65.npz"
 if not mask.exists():
     segmentation = smk.pp.segment_cells(
@@ -249,19 +404,6 @@ else:
         segmentation = smk.pp.segment_cells(
             query, method="mask", labels=data["labels"], scale=1, origin=(left, top)
         )
-xs, ys = slice(800, 1480), slice(1260, 1920)
-zoom = (left + xs.start, left + xs.stop, top + ys.stop, top + ys.start)
-detail = composite(dapi[ys, xs], neun[ys, xs])
-gray = np.clip(dapi[ys, xs].astype(float) / 65535, 0, 1)
-outline = np.repeat(gray[..., None], 3, axis=2)
-outline[find_boundaries(segmentation.labels[ys, xs], mode="thick")] = [0, 1, 0.78]
-fig, axes = plt.subplots(1, 2, figsize=(10, 5), layout="constrained")
-for ax, pic, title in zip(axes, [gray, outline], ["DAPI", "Cellpose-SAM nuclei"]):
-    ax.imshow(pic, cmap="gray", extent=zoom, interpolation="nearest")
-    ax.set_title(title)
-    ax.axis("off")
-    bar(ax, zoom[0] + 24, zoom[2] - 22, 25)
-plt.show()
 capacity = smk.pp.estimate_cells_per_spot(
     query, method="segmentation", segmentation=segmentation
 )
@@ -269,54 +411,9 @@ print("Nuclei inside spots:", capacity.sum())
 print("Spots without nuclei:", int((capacity == 0).sum()))
 
 
-def overlay(ax, values, cmap, norm):
-    coords = loc.loc[values.index, [5, 4]].values
-    ax.add_collection(
-        EllipseCollection(
-            245,
-            245,
-            0,
-            units="xy",
-            offsets=coords,
-            transOffset=ax.transData,
-            facecolors=cmap(norm(values.to_numpy())),
-            linewidths=0,
-        )
-    )
-
-
-fig, ax = plt.subplots(figsize=(7, 6))
-field(ax)
-norm = Normalize(0, capacity.max())
-overlay(ax, capacity, plt.cm.viridis, norm)
-fig.colorbar(
-    plt.cm.ScalarMappable(norm, plt.cm.viridis), ax=ax, shrink=0.75, label="Nuclei per spot"
-)
-plt.show()
-```
-
-![Visium 核位置推断 图 1](_static/visium-figure-1.png)
-
-![Visium 核位置推断 图 2](_static/visium-figure-2.png)
-
-```text
-Nuclei inside spots: 4303
-Spots without nuclei: 18
-```
-
-![Visium 核位置推断 图 3](_static/visium-figure-3.png)
-
-## 运行映射
-
-```python
-def center(frame):
-    rna = np.log1p(frame.div(frame.sum(1), axis=0) * 10000)
-    return (rna - rna.mean()).to_numpy(dtype="float32")
-
-
 st = query[:, genes].copy()
 ref = reference[:, genes].copy()
-st.X, ref.X = center(Q), center(R)
+st.X, ref.X = center(Q), rna
 
 
 def centered_cosine(problem):
@@ -357,64 +454,17 @@ assert (
     .all()
 )
 print(refined.location_status.value_counts().to_string())
+```
 
-from matplotlib.patches import Circle
-
-colors = ["#52e6ff", "#ffb451", "#f484ce", "#9bea7a"]
-centers = loc.loc[query.obs_names, [5, 4]]
-selected = centers[
-    centers[5].between(10700, 11100) & centers[4].between(5500, 6190)
-].sort_values(4)
-assert len(selected) == len(colors)
-fig, axes = plt.subplots(1, 2, figsize=(12, 6.8), layout="constrained")
-for side, ax in enumerate(axes):
-    ax.imshow(
-        dapi[1210:2020, 770:1380],
-        extent=(10570, 11180, 6270, 5460),
-        cmap="gray",
-        interpolation="nearest",
-        vmin=2200,
-        vmax=105000,
-    )
-    ax.set_autoscale_on(False)
-    ax.axis("off")
-    for (sid, (x, y)), color in zip(selected.iterrows(), colors):
-        cells = refined[refined.spatial_id == sid]
-        ax.add_patch(
-            Circle(
-                (x, y),
-                scale["spot_diameter_fullres"] / 2,
-                fill=False,
-                edgecolor=color,
-                lw=2,
-                ls="-" if side == 0 else "--",
-            )
-        )
-        if side == 0:
-            ax.scatter(x, y, s=660, c=color, edgecolor="#101726", lw=1.5)
-            ax.text(
-                x, y, str(len(cells)), ha="center", va="center", fontsize=15, weight="bold"
-            )
-        else:
-            ax.scatter(cells.x, cells.y, s=75, color=color, edgecolor="#0b1020", lw=1.3)
-    bar(ax, 10610, 6235, 25)
-    ax.set_title(
-        [
-            "Spot centers  ·  assigned cell counts",
-            "Inferred coordinates  ·  one dot per cell",
-        ][side],
-        fontsize=14,
-        pad=10,
-    )
-plt.show()
+```text
+Nuclei inside spots: 4303
+Spots without nuclei: 18
 ```
 
 ```text
 location_status
 inferred    4303
 ```
-
-![Visium 核位置推断 图 4](_static/visium-figure-4.png)
 
 ## 转移特征
 
@@ -435,6 +485,22 @@ print(f'{valid.sum()} / {len(valid)} spots with predictions')
 ## 结果可视化
 
 ```python
+def overlay(ax, values, cmap, norm):
+    coords = loc.loc[values.index, [5, 4]].values
+    ax.add_collection(
+        EllipseCollection(
+            245,
+            245,
+            0,
+            units="xy",
+            offsets=coords,
+            transOffset=ax.transData,
+            facecolors=cmap(norm(values.to_numpy())),
+            linewidths=0,
+        )
+    )
+
+
 examples = ["Snap25", "Nrgn", "Slc17a7"]
 assert set(examples) <= set(held) and not set(examples).intersection(genes)
 ink = LinearSegmentedColormap.from_list(
@@ -465,31 +531,13 @@ fig.colorbar(
 plt.show()
 ```
 
-![Visium 核位置推断 图 5](_static/visium-figure-5.png)
+![小鼠海马 Visium 映射 图 3](_static/visium-figure-3.png)
 
 ```python
-if not atlas.exists():
-    cols = ["cell_label", "class", "subclass", "neurotransmitter"]
-    chunks = pd.read_csv(source, usecols=cols, chunksize=100000)
-    annotation = pd.concat([c[c.cell_label.isin(reference.obs_names)] for c in chunks])
-    atlas.parent.mkdir(exist_ok=True, parents=True)
-    annotation.to_csv(atlas, index=False)
-annotation = pd.read_csv(atlas, index_col="cell_label")
-assert annotation.index.is_unique
-from matplotlib.colors import to_rgb
-from matplotlib.lines import Line2D
-
-names = {"016": "CA1 / ProS", "017": "CA3", "037": "Dentate gyrus"}
-palette = {
-    "CA1 / ProS": "#40ddff",
-    "CA3": "#ffab47",
-    "Dentate gyrus": "#ff69ae",
-    "Other / unannotated": "#9cacc1",
-}
-subclass = annotation.subclass.reindex(refined.reference_id)
-group = subclass.str.split().str[0].map(names).fillna("Other / unannotated")
-cells = refined.assign(population=group.to_numpy())
-assert len(cells) == len(group)
+cells = refined.assign(
+    population=reference.obs.loc[refined.reference_id, "population"].to_numpy()
+)
+assert cells.population.notna().all()
 colors = np.zeros((int(segmentation.labels.max()) + 1, 3))
 colors[cells.nucleus_id.astype(int)] = [to_rgb(palette[k]) for k in cells.population]
 
@@ -607,4 +655,4 @@ fig.legend(
 plt.show()
 ```
 
-![Visium 核位置推断 图 6](_static/visium-figure-6.png)
+![小鼠海马 Visium 映射 图 4](_static/visium-figure-4.png)

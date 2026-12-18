@@ -11,10 +11,16 @@
 :img-top: _static/quick-figure-2.png
 :::
 
-:::{grid-item-card} Visium 核位置推断
+:::{grid-item-card} 小鼠海马 Visium 映射
 :link: visium
 :link-type: doc
 :img-top: _static/visium-figure-4.png
+:::
+
+:::{grid-item-card} 每个 spot 的细胞数估计与点内定位
+:link: localization
+:link-type: doc
+:img-top: _static/localization-figure-4.png
 :::
 
 :::{grid-item-card} Visium HD
@@ -72,7 +78,8 @@
 :hidden:
 
 快速入门 · Visium <quick>
-Visium 核位置推断 <visium>
+小鼠海马 Visium 映射 <visium>
+每个 spot 的细胞数估计与点内定位 <localization>
 Visium HD <hd>
 Stereo-seq <stereo>
 Xenium <xenium>
