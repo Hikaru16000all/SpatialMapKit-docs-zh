@@ -111,10 +111,8 @@ Excluded for zero training counts: 23
 ## 查看组织
 
 ```python
-# 第 99.7 百分位只控制当前视野的 DAPI 显示对比度。
-plt.figure(figsize=(6, 6))
-plt.imshow(field, cmap="bone", vmin=0, vmax=np.percentile(field, 99.7))
-plt.axis("off")
+contrast = (0, np.percentile(field, 99.7))
+smk.pl.tissue(field, contrast=contrast, titles=["VISp / DAPI"])
 plt.show()
 ```
 
@@ -144,19 +142,9 @@ predicted = run.transfer(assay.loc[ref.obs_names]).to_df()
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-fig, axes = plt.subplots(1, 3, figsize=(13, 5.4), layout="constrained")
-for ax, title in zip(axes, ["VISp  /  DAPI", "Measured RNA", "Transferred RNA"]):
-    ax.imshow(field, cmap="bone", vmin=0, vmax=np.percentile(field, 99.7))
-    ax.set_title(title, weight="bold")
-    ax.axis("off")
-for ax, frame in zip(axes[1:], [measured, predicted]):
-    for gene, color in zip(markers, ["#ffba39", "#33eabb"]):
-        loc = pixels[q][frame[gene].values > 0]
-        ax.scatter(
-            *loc.T, s=21, edgecolors=color, facecolors="none", linewidths=1, label=gene
-        )
-axes[2].legend(loc="lower right")
+# 在配准的 DAPI 视野内圈出表达相应基因的细胞。
+smk.pl.marker_overlay(measured, predicted, markers, xy=pixels[q], image=field,
+                      contrast=contrast, colors=["#ffba39", "#33eabb"], title="VISp / DAPI")
 plt.show()
 ```
 

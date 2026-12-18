@@ -45,13 +45,10 @@ import bin2cell as b2c
 import pyarrow.parquet as pq
 from scipy.spatial import cKDTree
 from PIL import Image
-from matplotlib.patches import Rectangle, Patch
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import Normalize
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -241,25 +238,12 @@ Withheld genes: ['Kap', 'Umod', 'Gpx3', 'Aqp2', 'Aqp1', 'Egf', 'Slc27a2', 'Pck1'
 ## 查看组织
 
 ```python
-# 先将肾脏细胞坐标换算为 hires 图像像素，再确定裁剪范围。
+# 将小鼠肾脏选区换算为 hires 图像像素。
 image = np.asarray(Image.open(gzip.open(image_path)))
-xy = query.obsm["spatial"] * scale["tissue_hires_scalef"]
-lo, hi = xy.min(0) - 12, xy.max(0) + 12
-
-
-def tissue(ax):
-    ax.imshow(image)
-    ax.set(xlim=(lo[0], hi[0]), ylim=(hi[1], lo[1]))
-    ax.axis("off")
-
-
-fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout="constrained")
-axes[0].imshow(image)
-axes[0].add_patch(Rectangle(lo, *(hi - lo), fill=False, color="#ffae2d", lw=2))
-axes[0].set_title("Mouse kidney · Visium HD")
-axes[0].axis("off")
-tissue(axes[1])
-axes[1].set_title("Selected field · registered image")
+factor = scale["tissue_hires_scalef"]
+xy = query.obsm["spatial"] * factor
+bounds = (* (xy.min(0) - 12), * (xy.max(0) + 12))
+smk.pl.tissue(image, bounds=bounds, titles=("Mouse kidney / Visium HD", "Selected field"))
 plt.show()
 ```
 
@@ -312,51 +296,14 @@ assert set(markers).issubset(obs.columns) and obs.index.equals(pred.index)
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-ids = query.obs_names.str.split(":").str[-1]
-owner = pd.Index(ids).get_indexer(bins.obs.cell_id)
-keep = owner >= 0
-centers = bins.obsm["spatial"][keep] * scale["tissue_hires_scalef"]
-side = scale["spot_diameter_fullres"] * scale["tissue_hires_scalef"]
-polys = centers[:, None, :] + side * np.array(
-    [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]
-)
-
-
-def paint(ax, colors):
-    tissue(ax)
-    ax.add_collection(
-        PolyCollection(
-            polys, facecolors=colors[owner[keep]], edgecolors="none", antialiased=False
-        )
-    )
-
-
-fig, axes = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
-paint(axes[0], plt.get_cmap("tab20")(np.arange(query.n_obs) % 20))
-axes[0].set_title("Bin2cell · reconstructed cell footprints")
-scores = links.score.to_numpy()
-norm = Normalize(0, 1)
-paint(axes[1], plt.get_cmap("viridis")(norm(scores)))
-axes[1].set_title("RNA matching · cosine similarity")
-fig.colorbar(plt.cm.ScalarMappable(norm, cmap="viridis"), ax=axes[1], shrink=0.65)
+# 用重建细胞 ID 的后缀关联原始 bin。
+ids = query.obs_names.to_series().str.split(":").str[-1]
+footprints = smk.pl.bin_footprints(bins, ids, side=scale["spot_diameter_fullres"], scale=factor)
+smk.pl.footprint_scores(footprints, links.score, image=image, bounds=bounds, title="Cosine similarity")
 plt.show()
-fig, axes = plt.subplots(2, 3, figsize=(13, 8), layout="constrained")
-for j, g in enumerate(markers):
-    norm = Normalize(
-        0, max(1, np.log1p(pd.concat([obs[g], pred[g]]).quantile(0.99))), clip=True
-    )
-    for i, t in enumerate([obs, pred]):
-        colors = plt.get_cmap("autumn")(norm(np.log1p(t[g])))
-        colors[t[g] == 0, 3] = 0
-        paint(axes[i, j], colors)
-        axes[i, j].set_title(g + [" / measured", " / predicted"][i])
-    fig.colorbar(
-        plt.cm.ScalarMappable(norm, cmap="autumn"),
-        ax=axes[:, j],
-        orientation="horizontal",
-        label="log(1 + cell counts) · P99 cap",
-    )
+
+smk.pl.spatial_compare(obs, pred, markers, footprints=footprints,
+                       image=image, bounds=bounds, cmap="autumn")
 plt.show()
 ```
 

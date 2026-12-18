@@ -42,38 +42,12 @@ def fetch(name, url, size=None, interval=None):
 
 import anndata as ad
 import tarfile, json
-import pandas as pd, numpy as np, matplotlib.pyplot as plt, matplotlib as mpl
-from matplotlib.patches import Rectangle
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import LinearSegmentedColormap, Normalize
 from PIL import Image
 import tarfile, json
-
-
-def bar(fig, ax, norm, cmap, label):
-    c = fig.colorbar(
-        mpl.cm.ScalarMappable(norm, cmap),
-        ax=ax,
-        orientation="horizontal",
-        shrink=0.73,
-        pad=0.025,
-        aspect=25,
-    )
-    c.outline.set_visible(False)
-    c.ax.tick_params(labelsize=8, length=2)
-    c.set_label(label, fontsize=9)
-
-
-ink = LinearSegmentedColormap.from_list(
-    "ink", ["#eff3ef", "#99d7ca", "#229a95", "#134c65", "#231839"]
-)
-amber = LinearSegmentedColormap.from_list(
-    "amber", ["#fff6dd", "#ffce59", "#fa7344", "#bb1949", "#490540"]
-)
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -178,23 +152,10 @@ print(query.shape, reference.shape)
 ## 查看组织
 
 ```python
-# 这里使用 P26 的图像比例与裁剪范围。更换切片时需重新确定边界。
-a = np.asarray(Image.open(gzip.open(image_file)).convert("RGB"))
-
-
-def tissue(ax):
-    ax.imshow(a)
-    ax.set(xlim=(x, u), ylim=(w, y))
-    ax.axis("off")
-
-
-fig, axes = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
-axes[0].imshow(a)
-axes[0].set(xlim=(850, 3850), ylim=(3900, 780), title="P26 · breast tissue")
-axes[0].add_patch(Rectangle((x, y), u - x, w - y, ec="#e96521", lw=2, fill=False))
-axes[0].axis("off")
-tissue(axes[1])
-axes[1].set_title("Visium · selected field")
+# 这些边界使用 P26 配准图像的像素坐标。
+image = np.asarray(Image.open(gzip.open(image_file)).convert("RGB"))
+smk.pl.tissue(image, bounds=window, context=(850, 780, 3850, 3900),
+              titles=("P26 / Breast tissue", "Visium / Selected field"))
 plt.show()
 ```
 
@@ -247,59 +208,9 @@ assert obs.index.equals(pred.index) and set(markers).issubset(obs.columns)
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-def overlay(ax, frame, g, norm):
-    co = xy.loc[frame.index].values
-    r = scale["spot_diameter_fullres"] * scale["regist_target_img_scalef"] / 2
-    from matplotlib.collections import EllipseCollection
-
-    v = frame[g].values
-    colors = amber(norm(v))
-    colors[:, 3] = np.clip(np.where(v > 0, 0.95, 0), 0, 0.95)
-    ax.add_collection(
-        EllipseCollection(
-            2 * r,
-            2 * r,
-            0,
-            units="xy",
-            offsets=co,
-            transOffset=ax.transData,
-            facecolors=colors,
-            linewidths=0,
-        )
-    )
-
-
-fig, axes = plt.subplots(2, 3, figsize=(12, 8.3), layout="constrained")
-for j, g in enumerate(markers):
-    norm = Normalize(0, 1)
-    for i, t in enumerate([obs, pred]):
-        ax = axes[i, j]
-        tissue(ax)
-        if i == 1 and missing.any():
-            ax.scatter(
-                *xy.loc[pred.index[missing]].values.T,
-                marker="x",
-                s=14,
-                c="navy",
-                label="Unassigned",
-            )
-            ax.legend(loc="lower right", fontsize=7)
-        overlay(ax, np.log1p(t[[g]].dropna()) / np.log1p(t[g].quantile(0.99)), g, norm)
-        if i == 0:
-            ax.set_title(g, style="italic", fontsize=15)
-        if not j:
-            ax.text(
-                -0.05,
-                0.5,
-                ["Measured RNA", "Predicted RNA"][i],
-                rotation=90,
-                weight="bold",
-                fontsize=13,
-                transform=ax.transAxes,
-                va="center",
-            )
-    bar(fig, axes[:, j], norm, amber, "Relative log RNA / panel P99")
+diameter = scale["spot_diameter_fullres"] * scale["regist_target_img_scalef"]
+smk.pl.spatial_compare(obs, pred, markers, xy=xy, diameter=diameter,
+                       image=image, bounds=window, cmap="YlOrRd", scale="panel")
 plt.show()
 ```
 

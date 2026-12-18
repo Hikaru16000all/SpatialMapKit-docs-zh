@@ -41,7 +41,7 @@ def fetch(name, url, size=None, interval=None):
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -224,76 +224,14 @@ jffdfgfd-1       0     0      0      0      0
 ## 查看组织
 
 ```python
-# 按像素读取肾癌 DAPI 局部图像。实测和转移蛋白使用同一视野。
-import tifffile, numpy as np
-from PIL import Image
-
-
-def read_crop(path, box):
-    x0, y0, x1, y1 = box
-    with tifffile.TiffFile(path) as tif:
-        page = tif.pages[0]
-        assert 0 <= x0 < x1 <= page.imagewidth and 0 <= y0 < y1 <= page.imagelength
-        tw, th = page.tilewidth, page.tilelength
-        ncols = (page.imagewidth + tw - 1) // tw
-        crop = np.zeros((y1 - y0, x1 - x0), page.dtype)
-        for j in range(y0 // th, (y1 - 1) // th + 1):
-            for i in range(x0 // tw, (x1 - 1) // tw + 1):
-                k = j * ncols + i
-                tif.filehandle.seek(page.dataoffsets[k])
-                buf = tif.filehandle.read(page.databytecounts[k])
-                tile = page.decode(buf, k)[0][0, :, :, 0]
-                l, t = max(i * tw, x0), max(j * th, y0)
-                r, b = min((i + 1) * tw, x1), min((j + 1) * th, y1)
-                crop[t - y0 : b - y0, l - x0 : r - x0] = tile[
-                    t - j * th : b - j * th, l - i * tw : r - i * tw
-                ]
-    return crop
-
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
-from matplotlib.collections import PolyCollection
-from matplotlib.cm import ScalarMappable
-from matplotlib.patches import Rectangle
-
-
-def tissue(ax, signal, extent):
-    gray = np.clip(signal.astype(float) / np.percentile(signal, 99.8), 0, 1)
-    ax.imshow(
-        gray,
-        extent=extent,
-        vmin=0,
-        vmax=1,
-        origin="upper",
-        cmap=LinearSegmentedColormap.from_list(
-            "dapi", ["#061026", "#385a99", "#edfaff"]
-        ),
-    )
-    ax.set_aspect("equal")
-    ax.axis("off")
-
-
+# 肾癌 DAPI 视野以微米为单位，读取图像前先换算成像素。
 box = np.array([5830, 2330, 6260, 2760])
 px = np.rint(box / pixel_size).astype(int)
-crop = read_crop(dapi, px)
+crop = smk.pl.read_crop(dapi, px)
 extent = px[[0, 2, 3, 1]] * pixel_size
-
-
-context = np.array([5500, 2050, 6580, 3040])
-roi = np.rint(context / pixel_size).astype(int)
-zoom = read_crop(dapi, roi)
-fig, axes = plt.subplots(
-    1, 2, figsize=(13, 5), gridspec_kw={"width_ratios": [1.85, 1]}, layout="constrained"
-)
-tissue(axes[0], overview, [0, width * pixel_size, height * pixel_size, 0])
-tissue(axes[1], zoom, roi[[0, 2, 3, 1]] * pixel_size)
-for ax, rect, title in zip(
-    axes, [context, box], ["Renal carcinoma  /  DAPI", "Query field  /  DAPI"]
-):
-    x, y, u, v = rect
-    ax.add_patch(Rectangle((x, y), u - x, v - y, fill=False, lw=1.5, ec="#ffbc57"))
-    ax.set_title(title, weight="bold")
+smk.pl.tissue(crop, bounds=box, extent=extent, overview=overview,
+              overview_extent=(0, width * pixel_size, height * pixel_size, 0),
+              titles=("Renal carcinoma / DAPI", "Query field / DAPI"))
 plt.show()
 ```
 
@@ -356,64 +294,11 @@ obs = truth.loc[Q.index, markers]
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-boundaries = pd.read_parquet(boundary_file)
-selected = boundaries[boundaries.cell_id.isin(obs.index)]
-lookup = {
-    key: g[["vertex_x", "vertex_y"]].to_numpy()
-    for key, g in selected.groupby("cell_id")
-}
-polys = [lookup[key] for key in obs.index]
-assert len(polys) == len(obs) and obs.index.equals(pred.index)
-
-
-def scale_bar(ax):
-    ax.plot([5843, 5893], [2743, 2743], color="white", lw=2)
-    ax.text(5843, 2734, "50 µm", color="white", fontsize=8)
-
-
-cmap = LinearSegmentedColormap.from_list(
-    "protein", ["#2b3578", "#0089a2", "#48d4b6", "#ffe770", "#ff823b"]
-)
-fig, axes = plt.subplots(2, 3, figsize=(13, 9.4), layout="constrained")
-for j, gene in enumerate(["CD45", "CD68", "HLA-DR"]):
-    norm = Normalize(0, np.log1p(max(obs[gene].max(), pred[gene].max())))
-    for i, frame in enumerate([obs, pred]):
-        ax = axes[i, j]
-        tissue(ax, crop, extent)
-        signal = np.log1p(frame[gene].to_numpy())
-        colors = cmap(norm(signal))
-        colors[:, 3] = 0.72 * (signal > 0)
-        ax.add_collection(
-            PolyCollection(
-                polys, facecolors=colors, edgecolors="#93b3c455", linewidths=0.15
-            )
-        )
-        scale_bar(ax)
-        if i == 0:
-            ax.set_title(gene, fontsize=16, weight="bold")
-        if j == 0:
-            ax.text(
-                -0.04,
-                0.5,
-                ["Measured protein", "Transferred protein"][i],
-                rotation=90,
-                weight="bold",
-                fontsize=13,
-                va="center",
-                ha="center",
-                transform=ax.transAxes,
-            )
-    bar = fig.colorbar(
-        ScalarMappable(norm, cmap),
-        ax=axes[:, j],
-        orientation="horizontal",
-        shrink=0.72,
-        pad=0.02,
-        aspect=24,
-    )
-    bar.set_label("log(1 + antibody count)")
-    bar.outline.set_visible(False)
+# 细胞轮廓与图像范围都使用微米坐标。
+cells = smk.pl.outlines(pd.read_parquet(boundary_file), ids=obs.index)
+smk.pl.spatial_compare(obs, pred, ["CD45", "CD68", "HLA-DR"], footprints=cells,
+                       image=crop, extent=extent, scale_bar=50, unit="antibody count",
+                       cmap="fluorescence", percentile=100, alpha=0.72)
 plt.show()
 ```
 

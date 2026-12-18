@@ -41,7 +41,7 @@ def fetch(name, url, size=None, interval=None):
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -222,34 +222,9 @@ obs = truth.loc[Q.index, markers]
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-from matplotlib.colors import Normalize
-
-fig, axes = plt.subplots(
-    2, 3, figsize=(13, 8), sharex=True, sharey=True, layout="constrained"
-)
-for j, g in enumerate(markers):
-    norm = Normalize(
-        0, np.log1p(pd.concat([obs[g], pred[g]]).quantile(0.99)), clip=True
-    )
-    for i, frame in enumerate([obs, pred]):
-        ax = axes[i, j]
-        values = frame[g].to_numpy()
-        palette = plt.get_cmap("inferno")
-        colors = palette(norm(np.log1p(values)))
-        colors[values == 0] = [0.77, 0.81, 0.85, 1]
-        ax.scatter(*xy.values.T, color=colors, s=18, linewidths=0)
-        im = plt.cm.ScalarMappable(norm=norm, cmap=palette)
-        ax.set_aspect("equal")
-        ax.axis("off")
-        ax.set_title(g + ["  /  measured", "  /  transferred"][i])
-    fig.colorbar(
-        im,
-        ax=axes[:, j],
-        orientation="horizontal",
-        shrink=0.78,
-        label="log(1 + gene activity) · P99 cap",
-    )
+# Slide-tags 坐标使用原始纵轴方向。
+smk.pl.spatial_compare(obs, pred, markers, xy=xy, invert_y=False,
+                       unit="gene activity", labels=("Measured", "Transferred"))
 plt.show()
 ```
 

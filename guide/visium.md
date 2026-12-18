@@ -8,17 +8,11 @@ import os, subprocess, tarfile, json
 import anndata as ad
 import h5py
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
-from matplotlib.collections import EllipseCollection
-from matplotlib.colors import Normalize, LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from sklearn.decomposition import PCA
 from umap import UMAP
-from matplotlib.colors import to_rgb
-from matplotlib.lines import Line2D
-from skimage.segmentation import find_boundaries
 import tifffile
 import spatialmapkit as smk
 
@@ -291,49 +285,12 @@ um_per_px = 55 / scale["spot_diameter_fullres"]
 extent = (left, right, bottom, top)
 
 
-def composite(a, b):
-    def stretch(v):
-        lo, hi = np.percentile(v, [2, 99.8])
-        return np.clip((v.astype("float32") - lo) / (hi - lo), 0, 1)
-
-    u, v = stretch(a), stretch(b)
-    return np.clip(
-        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1),
-        0,
-        1,
-    )
-
-
-def bar(ax, x, y, length):
-    ax.plot([x, x + length / um_per_px], [y, y], color="white", lw=2)
-    ax.text(x, y - 0.12 * length / um_per_px, f"{length} µm", color="white", fontsize=9)
-
-
-def field(ax):
-    ax.imshow(background, extent=extent, interpolation="nearest")
-    ax.axis("off")
-    ax.set_autoscale_on(False)
-
-
-background = composite(dapi[::4, ::4], neun[::4, ::4])
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.5), layout="constrained")
-axes[0].imshow(
-    composite(
-        tifffile.memmap(tiff, page=0, mode="r")[::16, ::16],
-        tifffile.memmap(tiff, page=1, mode="r")[::16, ::16],
-    ),
-    extent=(0, 24240, 24240, 0),
-    interpolation="nearest",
-)
-axes[0].add_patch(
-    Rectangle((left, top), right - left, bottom - top, ec="white", lw=1.4, fill=False)
-)
-axes[0].set_title("Adult mouse brain  ·  Visium")
-axes[0].axis("off")
-bar(axes[0], 1000, 23200, 1000)
-field(axes[1])
-axes[1].set_title("Hippocampal region  ·  DAPI + NeuN")
-bar(axes[1], left + 200, bottom - 200, 250)
+overview = smk.pl.composite(*[tifffile.memmap(tiff, page=i, mode="r")[::16, ::16] for i in (0, 1)])
+background = smk.pl.composite(dapi[::4, ::4], neun[::4, ::4])
+smk.pl.tissue(background, bounds=(left, top, right, bottom), extent=extent,
+              overview=overview, overview_extent=(0, 24240, 24240, 0),
+              um_per_unit=um_per_px, scale_bars=(1000, 250),
+              titles=("Adult mouse brain / Visium", "Hippocampus / DAPI + NeuN"))
 plt.show()
 ```
 
@@ -480,50 +437,13 @@ print(f"{valid.sum()} / {len(valid)} spots with predictions")
 ## 结果可视化
 
 ```python
-# 实测与预测使用同一视野和坐标范围。
-def overlay(ax, values, cmap, norm):
-    coords = loc.loc[values.index, [5, 4]].values
-    ax.add_collection(
-        EllipseCollection(
-            245,
-            245,
-            0,
-            units="xy",
-            offsets=coords,
-            transOffset=ax.transData,
-            facecolors=cmap(norm(values.to_numpy())),
-            linewidths=0,
-        )
-    )
-
-
+# 实测与预测均按原图像素坐标展示有细胞分配的 spot。
 examples = ["Snap25", "Nrgn", "Slc17a7"]
 assert set(examples) <= set(held) and not set(examples).intersection(genes)
-ink = LinearSegmentedColormap.from_list(
-    "expression", ["#11152c", "#284170", "#148a97", "#47c7a0", "#ffe566"]
-)
-fig, axes = plt.subplots(2, 3, figsize=(13, 8.6), layout="constrained")
-for j, gene in enumerate(examples):
-    for i, frame in enumerate([query[:, held].to_df(), pred]):
-        ax = axes[i, j]
-        field(ax)
-        ax.images[0].set_alpha(0.55)
-        ax.set_facecolor("#070a14")
-        ax.set_axis_on()
-        ax.set(xticks=[], yticks=[])
-        values = np.sqrt(frame[gene])
-        overlay(ax, values, ink, Normalize(0, values.quantile(0.99), clip=True))
-        ax.set_title(gene + ("  ·  Measured" if i == 0 else "  ·  Predicted"))
-        bar(ax, left + 150, bottom - 100, 200)
-fig.colorbar(
-    plt.cm.ScalarMappable(Normalize(0, 1), ink),
-    ax=axes.ravel().tolist(),
-    orientation="horizontal",
-    shrink=0.64,
-    aspect=36,
-    pad=0.02,
-    label="Relative expression  ·  square root of counts / panel P99",
-)
+smk.pl.spatial_compare(obs, pred, examples, xy=loc[[5, 4]], image=background,
+                       extent=extent, diameter=scale["spot_diameter_fullres"],
+                       transform="sqrt", scale="panel", cmap="viridis",
+                       um_per_unit=um_per_px, scale_bar=200)
 plt.show()
 ```
 
@@ -535,120 +455,11 @@ cells = refined.assign(
     population=reference.obs.loc[refined.reference_id, "population"].to_numpy()
 )
 assert cells.population.notna().all()
-colors = np.zeros((int(segmentation.labels.max()) + 1, 3))
-colors[cells.nucleus_id.astype(int)] = [to_rgb(palette[k]) for k in cells.population]
-
-fig = plt.figure(figsize=(14, 9.4), facecolor="#0b111c")
-grid = fig.add_gridspec(
-    3,
-    2,
-    left=0.026,
-    right=0.978,
-    top=0.89,
-    bottom=0.097,
-    width_ratios=[1.76, 1],
-    wspace=0.038,
-    hspace=0.19,
-)
-main = fig.add_subplot(grid[:, 0])
-main.imshow(
-    background.mean(axis=2) * 0.44,
-    extent=extent,
-    cmap="gray",
-    vmin=0,
-    vmax=1,
-    interpolation="nearest",
-)
-main.axis("off")
-main.set_autoscale_on(False)
-for key in reversed(palette):
-    subset = cells[cells.population == key]
-    other = key == "Other / unannotated"
-    main.scatter(
-        subset.x,
-        subset.y,
-        c=palette[key],
-        s=7 if other else 16,
-        alpha=0.66 if other else 1,
-        lw=0.28,
-        edgecolors="#080f16",
-    )
-bar(main, left + 180, bottom - 180, 250)
-fig.text(
-    0.032,
-    0.946,
-    "Hippocampus   /   single-cell mapping",
-    color="white",
-    fontsize=21,
-    weight="bold",
-)
-fig.text(
-    0.033,
-    0.911,
-    f"{len(cells):,} inferred cell positions   ·   Allen reference subclasses   ·   DAPI + NeuN",
-    color="#c8d4dd",
-    fontsize=12,
-)
-
-views = [
-    ("A", "CA1 / ProS", 12940, 6360),
-    ("B", "CA3", 13185, 9250),
-    ("C", "Dentate gyrus", 14170, 7580),
-]
-for i, (letter, key, cx, cy) in enumerate(views):
-    x, y = cx - 360, cy - 194
-    w, h = 720, 388
-    color = palette[key]
-    main.add_patch(Rectangle((x, y), w, h, fill=False, ec="white", lw=1.35))
-    main.text(
-        x - 32,
-        y - 30,
-        letter,
-        ha="right",
-        va="bottom",
-        fontsize=12,
-        weight="bold",
-        color="#0b111c",
-        bbox=dict(boxstyle="round,pad=.21", fc=color, ec="none"),
-    )
-    ax = fig.add_subplot(grid[i, 1])
-    region = np.s_[y - top : y - top + h, x - left : x - left + w]
-    tile = segmentation.labels[region]
-    rgb = composite(dapi[region], neun[region]).mean(axis=2, keepdims=True) * np.array(
-        [0.4, 0.45, 0.52]
-    )
-    mapped = colors[tile]
-    inside = mapped.any(axis=2) & ~find_boundaries(tile, mode="inner")
-    rgb[inside] = mapped[inside]
-    ax.imshow(rgb, extent=(x, x + w, y + h, y), interpolation="nearest")
-    ax.axis("off")
-    ax.set_title(
-        f"{letter}    {key}", loc="left", color=color, fontsize=13, weight="bold", pad=5
-    )
-    bar(ax, x + 25, y + h - 23, 25)
-handles = [
-    Line2D(
-        [],
-        [],
-        marker="o",
-        ms=9,
-        color=v,
-        ls="",
-        label=f"{k}   {sum(cells.population == k):,}",
-    )
-    for k, v in palette.items()
-]
-fig.legend(
-    handles=handles,
-    ncols=4,
-    loc="lower center",
-    bbox_to_anchor=(0.5, 0.019),
-    labelcolor="white",
-    frameon=False,
-    fontsize=12,
-    handletextpad=0.3,
-    columnspacing=1.5,
-)
+views = {"CA1 / ProS": (12940, 6360), "CA3": (13185, 9250), "Dentate gyrus": (14170, 7580)}
+smk.pl.mapped_nuclei(cells, color="population", palette=palette, views=views,
+                     mask=segmentation.labels, channels=(dapi, neun), background=background,
+                     origin=(left, top), um_per_unit=um_per_px, scale_bars=(250, 25),
+                     muted="Other / unannotated", title="Hippocampus / Single-cell mapping")
 plt.show()
 ```
 

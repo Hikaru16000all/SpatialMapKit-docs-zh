@@ -41,7 +41,7 @@ def fetch(name, url, size=None, interval=None):
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -102,75 +102,11 @@ print(Q.shape, R.shape, len(test))
 ## 查看组织
 
 ```python
-# 矩形标出本例的嗅球视野。细胞轮廓和 CellBin 坐标需使用同一坐标系。
-import pandas as pd, numpy as np, matplotlib.pyplot as plt, matplotlib as mpl
-from matplotlib.patches import Rectangle
-from matplotlib.collections import PolyCollection
-from matplotlib.colors import LinearSegmentedColormap, Normalize
-from PIL import Image
-import tarfile, json
-
-
-def bar(fig, ax, norm, cmap, label):
-    c = fig.colorbar(
-        mpl.cm.ScalarMappable(norm, cmap),
-        ax=ax,
-        orientation="horizontal",
-        shrink=0.73,
-        pad=0.025,
-        aspect=25,
-    )
-    c.outline.set_visible(False)
-    c.ax.tick_params(labelsize=8, length=2)
-    c.set_label(label, fontsize=9)
-
-
-ink = LinearSegmentedColormap.from_list(
-    "ink", ["#eff3ef", "#99d7ca", "#229a95", "#134c65", "#231839"]
-)
-amber = LinearSegmentedColormap.from_list(
-    "amber", ["#fff6dd", "#ffce59", "#fa7344", "#bb1949", "#490540"]
-)
-
-import h5py
-from PIL import ImageDraw
-
+# GEF 中的 CellBin 轮廓以细胞中心为相对原点。
 xy = np.c_[cells["x"], cells["y"]].astype(float)
 with h5py.File(gef) as h:
-    bounds = h["cellBin/cellBorder"][:]
-start = xy.min(0) - 40
-extent = xy.max(0) + 40 - start
-sc = 2100 / extent.max()
-canvas = Image.new("RGB", tuple((extent * sc).astype(int)), "white")
-draw = ImageDraw.Draw(canvas)
-for v, c in zip(bounds, xy):
-    poly = v[v[:, 0] != 32767]
-    if len(poly) >= 3:
-        draw.polygon(
-            ((poly + c - start) * sc).round().astype(int).ravel().tolist(),
-            fill="#225565",
-        )
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), layout="constrained")
-ax = axes[0]
-ax.imshow(
-    canvas, extent=(start[0], start[0] + extent[0], start[1] + extent[1], start[1])
-)
-ax.set_title("Mouse olfactory bulb   /   38,627 segmented cells")
-lo, hi = xy[q].min(0) - 20, xy[q].max(0) + 20
-ax.add_patch(Rectangle(lo, *(hi - lo), fill=False, ec="#d65131", lw=2))
-ax.axis("off")
-ax = axes[1]
-ps = [bounds[k][bounds[k][:, 0] != 32767] + xy[k] for k in q]
-vals = cells["expCount"][q]
-norm = Normalize(0, vals.max())
-ax.add_collection(
-    PolyCollection(ps, facecolors=ink(norm(vals)), edgecolors="#596672", linewidths=0.2)
-)
-ax.set(xlim=(lo[0], hi[0]), ylim=(hi[1], lo[1]))
-ax.set_aspect("equal")
-ax.axis("off")
-ax.set_title("Selected region   /   2,600 cells")
-bar(fig, ax, norm, ink, "RNA counts per segmented cell")
+    borders = h["cellBin/cellBorder"][:]
+footprints = smk.pl.cellbin_field(xy, borders, q, cells["expCount"], ids=ids, title="Mouse olfactory bulb")
 plt.show()
 ```
 
@@ -239,40 +175,19 @@ assert set(markers).isdisjoint(symbols[genes])
 ## 结果可视化
 
 ```python
-# 按当前视野中的单个 CellBin 轮廓绘制。
-def compare(lower, upper):
-    fig, axes = plt.subplots(2, 3, figsize=(14, 9), layout="constrained")
-    cmap = LinearSegmentedColormap.from_list(
-        "counts", ["#dadfe2", "#59c5bb", "#057881", "#222255", "#301137"]
-    )
-    for j, g in enumerate(markers):
-        norm = Normalize(0, pd.concat([obs[g], pred[g]]).quantile(0.99), clip=True)
-        for i, t in enumerate([obs, pred]):
-            ax = axes[i, j]
-            ax.add_collection(
-                PolyCollection(
-                    ps, facecolors=cmap(norm(t[g].values)), edgecolors="none"
-                )
-            )
-            ax.set(
-                xlim=(lower[0], upper[0]),
-                ylim=(upper[1], lower[1]),
-                title=g + [" / measured", " / predicted"][i],
-            )
-            ax.set_aspect("equal")
-            ax.axis("off")
-        bar(fig, axes[:, j], norm, cmap, "Transcripts per cell · pooled P99 cap")
-    plt.show()
-
-
-compare(lo, hi)
+# 查询细胞按 GEF 选区的顺序排列。
+lo, hi = xy[q].min(0) - 20, xy[q].max(0) + 20
+style = dict(footprints=footprints, transform="linear", cmap="teal")
+smk.pl.spatial_compare(obs, pred, markers, bounds=(*lo, *hi), **style)
+plt.show()
 ```
 
 ![Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 2](_static/stereo-figure-2.png)
 
 ```python
-# 按当前视野中的单个 CellBin 轮廓绘制。
-compare(lo + (hi - lo) * [0.24, 0.29], lo + (hi - lo) * [0.62, 0.73])
+zoom = (* (lo + (hi - lo) * [0.24, 0.29]), * (lo + (hi - lo) * [0.62, 0.73]))
+smk.pl.spatial_compare(obs, pred, markers, bounds=zoom, **style)
+plt.show()
 ```
 
 ![Stereo-seq：小鼠嗅球单细胞 RNA 转移 图 3](_static/stereo-figure-3.png)

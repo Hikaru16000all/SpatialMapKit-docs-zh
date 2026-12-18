@@ -10,13 +10,9 @@ import os, subprocess, tarfile, json
 import anndata as ad
 import h5py
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
-from matplotlib.collections import EllipseCollection
-from matplotlib.colors import Normalize, LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-from skimage.segmentation import find_boundaries
 import tifffile
 import spatialmapkit as smk
 
@@ -195,49 +191,12 @@ um_per_px = 55 / scale["spot_diameter_fullres"]
 extent = (left, right, bottom, top)
 
 
-def composite(a, b):
-    def stretch(v):
-        lo, hi = np.percentile(v, [2, 99.8])
-        return np.clip((v.astype("float32") - lo) / (hi - lo), 0, 1)
-
-    u, v = stretch(a), stretch(b)
-    return np.clip(
-        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1),
-        0,
-        1,
-    )
-
-
-def bar(ax, x, y, length):
-    ax.plot([x, x + length / um_per_px], [y, y], color="white", lw=2)
-    ax.text(x, y - 0.12 * length / um_per_px, f"{length} µm", color="white", fontsize=9)
-
-
-def field(ax):
-    ax.imshow(background, extent=extent, interpolation="nearest")
-    ax.axis("off")
-    ax.set_autoscale_on(False)
-
-
-background = composite(dapi[::4, ::4], neun[::4, ::4])
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.5), layout="constrained")
-axes[0].imshow(
-    composite(
-        tifffile.memmap(tiff, page=0, mode="r")[::16, ::16],
-        tifffile.memmap(tiff, page=1, mode="r")[::16, ::16],
-    ),
-    extent=(0, 24240, 24240, 0),
-    interpolation="nearest",
-)
-axes[0].add_patch(
-    Rectangle((left, top), right - left, bottom - top, ec="white", lw=1.4, fill=False)
-)
-axes[0].set_title("Adult mouse brain  ·  Visium")
-axes[0].axis("off")
-bar(axes[0], 1000, 23200, 1000)
-field(axes[1])
-axes[1].set_title("Hippocampal region  ·  DAPI + NeuN")
-bar(axes[1], left + 200, bottom - 200, 250)
+overview = smk.pl.composite(*[tifffile.memmap(tiff, page=i, mode="r")[::16, ::16] for i in (0, 1)])
+background = smk.pl.composite(dapi[::4, ::4], neun[::4, ::4])
+smk.pl.tissue(background, bounds=(left, top, right, bottom), extent=extent,
+              overview=overview, overview_extent=(0, 24240, 24240, 0),
+              um_per_unit=um_per_px, scale_bars=(1000, 250),
+              titles=("Adult mouse brain / Visium", "Hippocampus / DAPI + NeuN"))
 plt.show()
 ```
 
@@ -267,18 +226,8 @@ else:
         segmentation = smk.pp.segment_cells(
             query, method="mask", labels=data["labels"], scale=1, origin=(left, top)
         )
-xs, ys = slice(800, 1480), slice(1260, 1920)
-zoom = (left + xs.start, left + xs.stop, top + ys.stop, top + ys.start)
-detail = composite(dapi[ys, xs], neun[ys, xs])
-gray = np.clip(dapi[ys, xs].astype(float) / 65535, 0, 1)
-outline = np.repeat(gray[..., None], 3, axis=2)
-outline[find_boundaries(segmentation.labels[ys, xs], mode="thick")] = [0, 1, 0.78]
-fig, axes = plt.subplots(1, 2, figsize=(10, 5), layout="constrained")
-for ax, pic, title in zip(axes, [gray, outline], ["DAPI", "Cellpose-SAM nuclei"]):
-    ax.imshow(pic, cmap="gray", extent=zoom, interpolation="nearest")
-    ax.set_title(title)
-    ax.axis("off")
-    bar(ax, zoom[0] + 24, zoom[2] - 22, 25)
+smk.pl.nuclear_outlines(dapi, segmentation.labels, bounds=(800, 1260, 1480, 1920),
+                         um_per_unit=um_per_px, scale_bar=25, title="Cellpose-SAM nuclei")
 plt.show()
 ```
 
@@ -303,52 +252,12 @@ print("Nuclei inside spots:", capacity.sum())
 print("Spots without nuclei:", int((capacity == 0).sum()))
 
 
-def overlay(ax, values, cmap, norm):
-    coords = loc.loc[values.index, [5, 4]].values
-    ax.add_collection(
-        EllipseCollection(
-            245,
-            245,
-            0,
-            units="xy",
-            offsets=coords,
-            transOffset=ax.transData,
-            facecolors=cmap(norm(values.to_numpy())),
-            linewidths=0,
-        )
-    )
-
-
-from matplotlib.patches import Circle
-
 sid = "CCGGCGCATATTGGAT-1"
-cx, cy = loc.loc[sid, [5, 4]].to_numpy(dtype=int)
-radius = scale["spot_diameter_fullres"] / 2
-centroids = segmentation.centroids
-distance = np.hypot(centroids.x - cx, centroids.y - cy)
-inside = centroids[distance <= radius]
-assert len(inside) == capacity.loc[sid]
-
-fig, (ax, whole) = plt.subplots(1, 2, figsize=(12, 5.6), layout="constrained")
-ax.imshow(
-    dapi[cy - top - 160 : cy - top + 160, cx - left - 160 : cx - left + 160],
-    extent=(cx - 160, cx + 160, cy + 160, cy - 160),
-    interpolation="nearest",
-    cmap="gray",
-    vmin=2200,
-    vmax=105000,
-)
-ax.add_patch(Circle((cx, cy), radius, fill=False, ec="#52e6ff", lw=2))
-ax.scatter(inside.x, inside.y, s=70, color="#52e6ff", edgecolor="#0b1020")
-ax.axis("off")
-ax.set_title(f"One spot  ·  {len(inside)} nuclear centroids")
-bar(ax, cx - 145, cy + 144, 10)
-field(whole)
-norm = Normalize(0, capacity.max())
-overlay(whole, capacity, plt.cm.viridis, norm)
-whole.add_patch(Circle((cx, cy), 170, fill=False, ec="white", lw=1.5))
-whole.set_title("Nuclei per spot")
-fig.colorbar(plt.cm.ScalarMappable(norm, plt.cm.viridis), ax=whole, shrink=0.8)
+centers = loc.loc[query.obs_names, [5, 4]]
+geometry = dict(image=dapi, origin=(left, top), diameter=scale["spot_diameter_fullres"],
+                um_per_unit=um_per_px, contrast=(2200, 105000))
+smk.pl.nuclear_capacity(centers, capacity, segmentation.centroids, spot=sid,
+                        overview=background, scale_bar=10, **geometry)
 plt.show()
 ```
 
@@ -657,58 +566,10 @@ inferred    4303
 ```
 
 ```python
-colors = ["#52e6ff", "#ffb451", "#f484ce", "#9bea7a"]
-centers = loc.loc[query.obs_names, [5, 4]]
-selected = centers[
-    centers[5].between(10700, 11100) & centers[4].between(5500, 6190)
-].sort_values(4)
-assert len(selected) == len(colors)
-fig, axes = plt.subplots(1, 2, figsize=(12, 6.8), layout="constrained")
-for side, ax in enumerate(axes):
-    ax.imshow(
-        dapi[1210:2020, 770:1380],
-        extent=(10570, 11180, 6270, 5460),
-        cmap="gray",
-        interpolation="nearest",
-        vmin=2200,
-        vmax=105000,
-    )
-    ax.set_autoscale_on(False)
-    ax.axis("off")
-    for (sid, (x, y)), color in zip(selected.iterrows(), colors):
-        cells = refined[refined.spatial_id == sid]
-        ax.add_patch(
-            Circle(
-                (x, y),
-                scale["spot_diameter_fullres"] / 2,
-                fill=False,
-                edgecolor=color,
-                lw=2,
-                ls="-" if side == 0 else "--",
-            )
-        )
-        if side == 0:
-            ax.scatter(x, y, s=660, c=color, edgecolor="#101726", lw=1.5)
-            ax.text(
-                x,
-                y,
-                str(len(cells)),
-                ha="center",
-                va="center",
-                fontsize=15,
-                weight="bold",
-            )
-        else:
-            ax.scatter(cells.x, cells.y, s=75, color=color, edgecolor="#0b1020", lw=1.3)
-    bar(ax, 10610, 6235, 25)
-    ax.set_title(
-        [
-            "Spot centers  ·  assigned cell counts",
-            "Inferred coordinates  ·  one dot per cell",
-        ][side],
-        fontsize=14,
-        pad=10,
-    )
+# 在海马视野内选取四个相邻 spot。
+selected = centers[centers[5].between(10700, 11100) & centers[4].between(5500, 6190)].sort_values(4)
+smk.pl.within_spot(selected, refined, bounds=(10570, 5460, 11180, 6270),
+                   colors=["#52e6ff", "#ffb451", "#f484ce", "#9bea7a"], scale_bar=25, **geometry)
 plt.show()
 ```
 
