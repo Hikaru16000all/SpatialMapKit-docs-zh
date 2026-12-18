@@ -51,17 +51,16 @@ SpatialMapKit 0.3.0
 
 ## 下载数据
 
-使用 [10x Genomics 乳腺癌 Visium 切片及原始 H&E 图像](https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-1-1-standard-1-1-0)，以独立的[乳腺癌单细胞 RNA 数据](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM5966804)作为参考。
+使用 [10x Genomics 小鼠肾脏 Visium 数据](https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Mouse_Kidney/V1_Mouse_Kidney_spatial.tar.gz)的计数矩阵、空间坐标及全分辨率 H&E 图像，以另一只小鼠的[肾脏 Visium HD 细胞级表达矩阵（GEO GSM10122935）](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10122935)作为参考。
 
 ```python
-name='V1_Breast_Cancer_Block_A_Section_1'
+name='V1_Mouse_Kidney'
 url='https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/'+name+'/'+name+'_'
-raw=fetch(name+'_filtered_feature_bc_matrix.h5',url+'filtered_feature_bc_matrix.h5',28201028)
-archive=fetch(name+'_spatial.tar.gz',url+'spatial.tar.gz',9960960)
-filename='GSM5966804_CID4660_CID4664_CID4676_RNA_Counts.tar.gz'
-sc=fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM5966nnn/GSM5966804/suppl/'+filename,243347798)
-tiff = Path(os.environ['SMK_HE']) if 'SMK_HE' in os.environ else fetch(name+'_image.tif',url+'image.tif',1763006484)
-assert tiff.stat().st_size == 1763006484
+raw=fetch(name+'_filtered_feature_bc_matrix.h5',url+'filtered_feature_bc_matrix.h5',11944462)
+archive=fetch(name+'_spatial.tar.gz',url+'spatial.tar.gz',7991948)
+tiff=fetch(name+'_image.tif',url+'image.tif',383393847)
+filename='GSM10122935_47822-8_cell_filtered_feature_cell_matrix.h5'
+sc=fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM10122nnn/GSM10122935/suppl/'+filename,59337925)
 ```
 
 ## 读取与预处理
@@ -81,34 +80,25 @@ def read_counts(path, selected=None):
     obj.var_names_make_unique()
     return obj
 
-held='EPCAM KRT8 KRT18 KRT19 KRT14 KRT5 MUC1 ERBB2 CDH1 TACSTD2 GATA3 SCGB2A2 FABP7 S100A8 S100A9 COL1A1 COL3A1 COL1A2 DCN LUM SPARC FN1 ACTA2 TAGLN VIM PECAM1 VWF CD74 HLA-DRA CD3D CD3E CD79A MS4A1 CD68 LYZ C1QA C1QB APOE IGKC JCHAIN IGHG1 IGHA1 CXCL14 CXCL12 MGP SFRP2 POSTN FAP FABP4 ADIPOQ SCD KRT7 KRT17 KRT16 KRT15 KRT23 KRT6A KRT81 KRT80 PIGR COL6A1 COL6A2 COL5A1 COL6A3 COL4A1 COL14A1 C3 CXCL13 IGHG3 IGHM IGLC2 IGHA2 IGHG4 IGHG2 B2M HLA-DRB1 S100P AGR2 TFF1 TFF3 AZGP1 FASN FDCSP MMP11 MMP2 MMP9 THBS1'.split()
-import scipy.io as sio
-with tarfile.open(sc) as t:
-    def member(name):
-        return gzip.open(t.extractfile('RNA/filtered_feature_bc_matrix/'+name+'.gz'))
-    features=pd.read_csv(member('features.tsv'),sep='\t',header=None)
-    ids=pd.read_csv(member('barcodes.tsv'),header=None)[0]
-    matrix=sio.mmread(member('matrix.mtx')).T.tocsr()
-names=pd.Index(features[1].str.removeprefix('GRCh38_'))
-valid=features[1].str.startswith('GRCh38_').values & (features[2].values=='Gene Expression') & ~names.duplicated(False)
-reference=ad.AnnData(matrix[:,valid],obs=pd.DataFrame(index='sc_'+ids.astype(str)),var=pd.DataFrame(index=names[valid]))
-del matrix
+held='Kap Umod Gpx3 Aqp2 Aqp1 Egf Slc27a2 Pck1 Aldob Acsm2 Acy3 Tcn2 Lrp2 Miox Slc5a2 Calb1 Kcnj1 Slc12a3 Slc22a6 Clu Spp1 Atp6v1b1 Slc26a4 Krt8 Krt18 Igfbp7 Ass1 Fxyd2 Fth1 Selenop Atp1a1 Atp1b1 Itm2b Chpt1 Prdx5 Gpx1 Slc34a1 Cyp4b1 Akr1a1'.split()
+reference=read_counts(sc)
 query=read_counts(raw)
 shared=reference.var_names.intersection(query.var_names)
 held=[g for g in held if g in shared]
 training=shared.difference(held,sort=False)
-training=training[~training.str.startswith(('MT-','RPL','RPS'))]
+training=training[~training.str.replace(r'-[0-9]+$', '', regex=True).isin(held)]
+training=training[~training.str.startswith(('mt-','Rpl','Rps'))]
 depth=reference[:,training].X.sum(1).A1
-pool=np.flatnonzero(depth>=250)
+pool=np.argsort(-depth.astype(float))[:12000]
 reference=reference[pool].copy()
 total=reference[:,training].X.sum(0).A1
-genes=training[np.argsort(-total)[:1500]]
+genes=training[np.argsort(-total)[:1000]]
 assert len(held)>=30 and not genes.intersection(held).size
 with tarfile.open(archive) as t:
     loc=pd.read_csv(t.extractfile('spatial/tissue_positions_list.csv'),header=None,index_col=0)
     sf=json.load(t.extractfile('spatial/scalefactors_json.json'))['tissue_hires_scalef']
 pixels=loc.loc[query.obs_names,[5,4]]*sf
-window=(1010,530,1650,1170)
+window=(735,730,1375,1370)
 use=pixels[5].between(window[0],window[2])&pixels[4].between(window[1],window[3])
 query=query[use.to_numpy()].copy()
 Q=query[:,genes].to_df()
@@ -123,7 +113,7 @@ query.obs[['array_row','array_col']]=loc.loc[query.obs_names,[2,3]].to_numpy()
 ```
 
 ```text
-(934, 1500) (6170, 1500)
+(783, 1000) (12000, 1000)
 ```
 
 ## 查看组织
@@ -162,7 +152,7 @@ assert Q.index.isin(xy.index).all()
 fig,axes=plt.subplots(1,2,figsize=(10,5))
 ax=axes[0]
 tissue(ax)
-ax.set_title('Human breast carcinoma · Visium')
+ax.set_title('Mouse kidney · Visium')
 x,y,u,w=window
 ax.add_patch(Rectangle((x,y),u-x,w-y,ec='cyan',lw=1.8,fill=False))
 
@@ -175,44 +165,61 @@ axes[1].set_title('Selected field')
 plt.show()
 query.uns['spatial']={name:{'scalefactors':scale}}
 left,top,right,bottom=np.rint((np.array(window)+[-12,-12,12,12])/sf).astype(int)
-crop=tifffile.memmap(tiff,mode='r')[top:bottom,left:right,:3]
-segmentation=smk.pp.segment_cells(query,method='stardist',image=crop,
-    scale=1,origin=(left,top),n_tiles=(12,12,1))
+from skimage.color import rgb2hed
+crop=tifffile.imread(tiff,key=0)[top:bottom,left:right,:3]
+h=rgb2hed(crop)[:,:,0]
+nuclear=np.clip(255*h/np.quantile(h,.998),0,255).astype('uint8')
+mask_file=os.getenv('SMK_KIDNEY_CPSAM_MASK')
+if mask_file:
+    mask=np.load(mask_file)['labels']
+else:
+    from cellpose.models import CellposeModel
+    detector=CellposeModel(gpu=True,pretrained_model='cpsam_v2')
+    mask=detector.eval(nuclear,diameter=14,batch_size=8,min_size=25)[0]
+assert mask.shape==crop.shape[:2]
+segmentation=smk.pp.segment_cells(query,method='mask',labels=mask,
+                                  scale=1,origin=(left,top))
 mid_y,mid_x=np.array(crop.shape[:2])//2
-ys,xs=slice(mid_y-740,mid_y+740),slice(mid_x-740,mid_x+740)
+ys,xs=slice(mid_y-420,mid_y+420),slice(mid_x-420,mid_x+420)
 detail=crop[ys,xs]
 edges=find_boundaries(segmentation.labels[ys,xs],mode='inner')
 outlined=detail.copy()
 outlined[edges]=[0,245,220]
 fig,axes=plt.subplots(1,2,figsize=(11,5))
-for ax,img,title in zip(axes,[detail,outlined],['H&E','StarDist nuclei']):
+for ax,img,title in zip(axes,[detail,outlined],['H&E','Cellpose-SAM nuclei']):
     ax.imshow(img)
     ax.axis('off')
     ax.set_title(title)
 plt.show()
-capacity=smk.pp.estimate_cells_per_spot(query,method='segmentation',segmentation=segmentation)
+nuclei=smk.pp.estimate_cells_per_spot(query,method='segmentation',segmentation=segmentation)
+capacity=smk.pp.estimate_cells_per_spot(query,method='cytospace',features=genes)
+print('Nuclei in spots:', nuclei.sum())
 fig,ax=plt.subplots(figsize=(6,5))
 tissue(ax)
 ax.images[0].set_alpha(.35)
 coords=xy.loc[query.obs_names].values
-dots=ax.scatter(*coords.T,c=np.asarray(capacity),s=25,cmap='viridis')
+dots=ax.scatter(*coords.T,c=np.asarray(nuclei),s=25,cmap='viridis')
 fig.colorbar(dots,ax=ax,label='Nuclei per spot',shrink=.8)
 plt.show()
 print(query.n_obs,capacity.sum())
 ```
 
 ```text
-(3798, 2) {'spot_diameter_fullres': 177.48170171293427, 'tissue_hires_scalef': 0.08250825, 'fiducial_diameter_fullres': 286.70121045935537, 'tissue_lowres_scalef': 0.024752475}
+(1438, 2) {'spot_diameter_fullres': 89.45675017406688, 'tissue_hires_scalef': 0.17699115, 'fiducial_diameter_fullres': 144.50705797349266, 'tissue_lowres_scalef': 0.053097345}
 ```
 
 ![Visium 核位置推断 图 1](_static/visium-figure-1.png)
 
 ![Visium 核位置推断 图 2](_static/visium-figure-2.png)
 
+```text
+Nuclei in spots: 2321
+```
+
 ![Visium 核位置推断 图 3](_static/visium-figure-3.png)
 
 ```text
-934 3834
+783 3552
 ```
 
 ## 运行映射
@@ -232,7 +239,7 @@ if 'centered_cosine' not in {m['id'] for m in smk.methods.list()}:
     smk.methods.register('centered_cosine',adapter=centered_cosine,
                      version='1',tasks=['spot_capacity'])
 result=(smk.Mapping(ref,st,task='spot_capacity')
-        .prepare(features=genes,capacity=capacity,transform=None)
+        .prepare(features=genes,capacity=capacity,capacity_source='cytospace_rna_estimate',transform=None)
         .solve(method='centered_cosine',seed=50))
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
@@ -246,7 +253,9 @@ refined = result.refine_coordinates(
 assert refined.refinement_method.eq('neighborhood_area').all()
 print(refined.location_status.value_counts().to_string())
 assert refined.spatial_id.equals(result.assignments.spatial_id)
-assert refined.nucleus_id.is_unique and refined.nucleus_id.notna().all()
+located=refined.dropna(subset=['nucleus_id'])
+assert located.nucleus_id.is_unique
+assert refined.loc[refined.nucleus_id.isna(),['x','y']].isna().all().all()
 fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
 for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
     ax.imshow(detail,extent=(left+xs.start,left+xs.stop,top+ys.stop,top+ys.start))
@@ -255,15 +264,16 @@ for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
     ax.set_title(title)
 spot_xy=loc.loc[refined.spatial_id,[5,4]].to_numpy()
 axes[0].scatter(*spot_xy.T,s=16,color='cyan')
-cluster = refined.cell_type.astype(int)
-axes[1].scatter(refined.x, refined.y, c=cluster, cmap='tab10', vmin=0, vmax=9,
+cluster = located.cell_type.astype(int)
+axes[1].scatter(located.x, located.y, c=cluster, cmap='tab10', vmin=0, vmax=9,
                 s=13, edgecolors='white', linewidths=.35)
 plt.show()
 ```
 
 ```text
 location_status
-inferred    3834
+inferred     1826
+unmatched    1726
 ```
 
 ![Visium 核位置推断 图 4](_static/visium-figure-4.png)
@@ -276,12 +286,18 @@ valid=prediction.obs.prediction_valid
 obs=query[valid,held].to_df()
 pred=prediction[valid].to_df()
 assert obs.index.equals(pred.index)
+
+print(f'{valid.sum()} / {len(valid)} spots with predictions')
+```
+
+```text
+782 / 783 spots with predictions
 ```
 
 ## 结果可视化
 
 ```python
-examples = ['B2M','GATA3','MGP']
+examples = ['Gpx3','Kap','Umod']
 assert set(examples) <= set(held) and not set(examples).intersection(genes)
 fig,axes=plt.subplots(2,3,figsize=(13,9),layout='constrained')
 for j,g in enumerate(examples):
