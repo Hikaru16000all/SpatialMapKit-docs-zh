@@ -272,18 +272,30 @@ print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spo
 
 映射可以告诉我们哪些细胞属于同一个 spot。要把这些细胞分别对应到图中的细胞核，还需要额外线索。以下三种实验性方法都固定原来的 spot 归属，每个核最多分配一次。未匹配的细胞保留空坐标。
 
-### 连续坐标与分割核匹配
+### 坐标代表什么？
 
-还有一类方法直接推断连续坐标 (x, y)。早期坐标实验在已知细胞所属 spot 的条件下比较了以下四种策略。推断位置可能落在两个核之间。
+原项目有八种坐标策略。五种从已分配的 spot 出发，三种直接预测整张切片上的位置。另有一项实验对空间坐标做加权平均。以下是历史方案，不能把表中的名称直接传给 `refine_coordinates()`。
 
-| 方法 | 怎样确定位置 | 适用场景 |
+#### 从已分配的 spot 出发
+
+| 策略 | 如何确定位置 | 使用时要注意什么 |
 | --- | --- | --- |
-| [CMAP](https://github.com/SuoLab-GZLab/CMAP) | 把细胞间的联系看作弹簧，通过受力平衡调整位置。 | 根据细胞间关系探索相对排列。 |
-| [CellRefiner](https://github.com/XiangyuKuang/cellrefiner) | 把细胞看作粒子，合成细胞间的吸引力、排斥力和指向 spot 的约束力。 | 探索细胞相互作用对局部排列的影响。 |
-| [SWOT](https://github.com/GaoLabXDU/SWOT) | 以 spot 中心为原点，采样方向和径向偏移。 | 在真实位置未知时生成一种可能的布局。 |
-| [SpaTrio](https://github.com/ZJUFanLab/SpaTrio) | 对多个空间位置的坐标做加权平均。 | 利用多个位置对同一细胞的支持程度推断连续坐标。 |
+| [CMAP](https://github.com/SuoLab-GZLab/CMAP) | 根据表达相似性构造弹簧力，合成各方向的作用力。 | 邻近表达提供方向，目标位置未必有核。 |
+| [CellRefiner](https://github.com/XiangyuKuang/cellrefiner) | 把细胞看作粒子，合成吸引力、排斥力和指向所属 spot 的约束力。 | 相对排列合理时，整体方向仍可能有误。 |
+| [SWOT](https://github.com/GaoLabXDU/SWOT) | 随机采样方向和半径，让位置均匀覆盖圆形区域。 | 可生成一种可能的布局，无法据此认定具体核的身份。 |
+| [SpaTrio](https://github.com/ZJUFanLab/SpaTrio) | 用细胞与邻近位置表达谱的相关性对坐标加权。 | 加权位置可能落在两个核之间。 |
+| 密度梯度 | 根据周围 spot 的细胞数，把中心向密度较高的一侧移动。 | 可用于组织边界。同一 spot 内的细胞共享一个偏移量，无法彼此区分。 |
 
-表中列出的是历史实验策略。例如，`native.solve(method="cellrefiner")` 返回细胞与 spot 的配对，`refine_coordinates` 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 `area_rank`。保留了候选位置分数时，才可使用邻域方法。
+#### 在整张切片上预测位置
+
+- **[CeLEry](https://github.com/QihuangZhang/CeLEry)** 从空间 RNA 学习坐标。原来的直接预测不使用 spot 归属。另一个实验比较了保留原预测、截断到 spot 边界，以及用双曲正切或指数权重向中心回拉四种处理。
+- **[CellTrek](https://github.com/navinlabcode/CellTrek)** 将参考细胞和空间数据联合嵌入。项目在共享空间中用随机森林预测坐标。
+- **[scSpace](https://github.com/ZJUFanLab/scSpace)** 通过迁移成分分析对齐两种数据，再用实测位置训练神经网络。
+- **[STEM](https://github.com/WhirlFirst/STEM) 坐标加权**是单独的实验。把每个细胞对各 spot 的分数归一化后加权坐标。例如两个位置等权时，结果是两者的中点。只保留最终分配的 spot 无法还原这一步。
+
+#### 匹配到分割核
+
+例如，`native.solve(method="cellrefiner")` 返回细胞与 spot 的配对，`refine_coordinates()` 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 `area_rank`。另外两种方法还需要候选分数。下面用同一批分配和分割核分别演示三种调用。
 
 ### 邻域方向
 

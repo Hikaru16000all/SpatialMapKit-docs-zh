@@ -493,40 +493,59 @@ custom                         2                  20                   7        
 <h2>推断细胞在 spot 内的位置<a class="headerlink" href="#id10" title="链接到此标题。">¶</a></h2>
 <p>映射可以告诉我们哪些细胞属于同一个 spot。要把这些细胞分别对应到图中的细胞核，还需要额外线索。以下三种实验性方法都固定原来的 spot 归属，每个核最多分配一次。未匹配的细胞保留空坐标。</p>
 <section id="id11">
-<h3>连续坐标与分割核匹配<a class="headerlink" href="#id11" title="链接到此标题。">¶</a></h3>
-<p>还有一类方法直接推断连续坐标 (x, y)。早期坐标实验在已知细胞所属 spot 的条件下比较了以下四种策略。推断位置可能落在两个核之间。</p>
+<h3>坐标代表什么？<a class="headerlink" href="#id11" title="链接到此标题。">¶</a></h3>
+<p>原项目有八种坐标策略。五种从已分配的 spot 出发，三种直接预测整张切片上的位置。另有一项实验对空间坐标做加权平均。以下是历史方案，不能把表中的名称直接传给 <code class="docutils literal notranslate"><span class="pre">refine_coordinates()</span></code>。</p>
+<section id="id12">
+<h4>从已分配的 spot 出发<a class="headerlink" href="#id12" title="链接到此标题。">¶</a></h4>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>方法</p></th>
-<th class="head"><p>怎样确定位置</p></th>
-<th class="head"><p>适用场景</p></th>
+<tr class="row-odd"><th class="head"><p>策略</p></th>
+<th class="head"><p>如何确定位置</p></th>
+<th class="head"><p>使用时要注意什么</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><a class="reference external" href="https://github.com/SuoLab-GZLab/CMAP">CMAP</a></p></td>
-<td><p>把细胞间的联系看作弹簧，通过受力平衡调整位置。</p></td>
-<td><p>根据细胞间关系探索相对排列。</p></td>
+<td><p>根据表达相似性构造弹簧力，合成各方向的作用力。</p></td>
+<td><p>邻近表达提供方向，目标位置未必有核。</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://github.com/XiangyuKuang/cellrefiner">CellRefiner</a></p></td>
-<td><p>把细胞看作粒子，合成细胞间的吸引力、排斥力和指向 spot 的约束力。</p></td>
-<td><p>探索细胞相互作用对局部排列的影响。</p></td>
+<td><p>把细胞看作粒子，合成吸引力、排斥力和指向所属 spot 的约束力。</p></td>
+<td><p>相对排列合理时，整体方向仍可能有误。</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference external" href="https://github.com/GaoLabXDU/SWOT">SWOT</a></p></td>
-<td><p>以 spot 中心为原点，采样方向和径向偏移。</p></td>
-<td><p>在真实位置未知时生成一种可能的布局。</p></td>
+<td><p>随机采样方向和半径，让位置均匀覆盖圆形区域。</p></td>
+<td><p>可生成一种可能的布局，无法据此认定具体核的身份。</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://github.com/ZJUFanLab/SpaTrio">SpaTrio</a></p></td>
-<td><p>对多个空间位置的坐标做加权平均。</p></td>
-<td><p>利用多个位置对同一细胞的支持程度推断连续坐标。</p></td>
+<td><p>用细胞与邻近位置表达谱的相关性对坐标加权。</p></td>
+<td><p>加权位置可能落在两个核之间。</p></td>
+</tr>
+<tr class="row-even"><td><p>密度梯度</p></td>
+<td><p>根据周围 spot 的细胞数，把中心向密度较高的一侧移动。</p></td>
+<td><p>可用于组织边界。同一 spot 内的细胞共享一个偏移量，无法彼此区分。</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>表中列出的是历史实验策略。例如，<code class="docutils literal notranslate"><span class="pre">native.solve(method=&quot;cellrefiner&quot;)</span></code> 返回细胞与 spot 的配对，<code class="docutils literal notranslate"><span class="pre">refine_coordinates</span></code> 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 <code class="docutils literal notranslate"><span class="pre">area_rank</span></code>。保留了候选位置分数时，才可使用邻域方法。</p>
 </section>
-<section id="id12">
-<h3>邻域方向<a class="headerlink" href="#id12" title="链接到此标题。">¶</a></h3>
+<section id="id13">
+<h4>在整张切片上预测位置<a class="headerlink" href="#id13" title="链接到此标题。">¶</a></h4>
+<ul class="simple">
+<li><p><strong><a class="reference external" href="https://github.com/QihuangZhang/CeLEry">CeLEry</a></strong> 从空间 RNA 学习坐标。原来的直接预测不使用 spot 归属。另一个实验比较了保留原预测、截断到 spot 边界，以及用双曲正切或指数权重向中心回拉四种处理。</p></li>
+<li><p><strong><a class="reference external" href="https://github.com/navinlabcode/CellTrek">CellTrek</a></strong> 将参考细胞和空间数据联合嵌入。项目在共享空间中用随机森林预测坐标。</p></li>
+<li><p><strong><a class="reference external" href="https://github.com/ZJUFanLab/scSpace">scSpace</a></strong> 通过迁移成分分析对齐两种数据，再用实测位置训练神经网络。</p></li>
+<li><p><strong><a class="reference external" href="https://github.com/WhirlFirst/STEM">STEM</a> 坐标加权</strong>是单独的实验。把每个细胞对各 spot 的分数归一化后加权坐标。例如两个位置等权时，结果是两者的中点。只保留最终分配的 spot 无法还原这一步。</p></li>
+</ul>
+</section>
+<section id="id14">
+<h4>匹配到分割核<a class="headerlink" href="#id14" title="链接到此标题。">¶</a></h4>
+<p>例如，<code class="docutils literal notranslate"><span class="pre">native.solve(method=&quot;cellrefiner&quot;)</span></code> 返回细胞与 spot 的配对，<code class="docutils literal notranslate"><span class="pre">refine_coordinates()</span></code> 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 <code class="docutils literal notranslate"><span class="pre">area_rank</span></code>。另外两种方法还需要候选分数。下面用同一批分配和分割核分别演示三种调用。</p>
+</section>
+</section>
+<section id="id15">
+<h3>邻域方向<a class="headerlink" href="#id15" title="链接到此标题。">¶</a></h3>
 <p>如果一个细胞与东侧邻近 spot 的表达也很相似，就优先匹配偏东的核。需要保留候选分数并指定含义，本例分数越高表示越相似。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">direction</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood"</span><span class="p">)</span>
 </pre></div>
@@ -540,8 +559,8 @@ ambiguous       1
 </pre></div>
 </div>
 </section>
-<section id="id13">
-<h3>面积排序<a class="headerlink" href="#id13" title="链接到此标题。">¶</a></h3>
+<section id="id16">
+<h3>面积排序<a class="headerlink" href="#id16" title="链接到此标题。">¶</a></h3>
 <p>在每个 spot 内把 RNA 总量较高的细胞优先配给面积较大的核。这个假设无需邻域分数，但 RNA 总量与核面积未必同步变化。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">by_area</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"area_rank"</span><span class="p">)</span>
 </pre></div>
@@ -556,8 +575,8 @@ low_information      43
 </pre></div>
 </div>
 </section>
-<section id="id14">
-<h3>邻域方向与面积排序<a class="headerlink" href="#id14" title="链接到此标题。">¶</a></h3>
+<section id="id17">
+<h3>邻域方向与面积排序<a class="headerlink" href="#id17" title="链接到此标题。">¶</a></h3>
 <p>同时考虑核与推断目标位置的距离，以及 RNA 总量和核面积的排名差。下图使用这种联合匹配的结果。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">refined</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">refine_coordinates</span><span class="p">(</span><span class="n">segmentation</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"neighborhood_area"</span><span class="p">)</span>
 </pre></div>
@@ -571,8 +590,8 @@ Name: count, dtype: int64
 </pre></div>
 </div>
 </section>
-<section id="id15">
-<h3>对照同一 spot 的定位结果<a class="headerlink" href="#id15" title="链接到此标题。">¶</a></h3>
+<section id="id18">
+<h3>对照同一 spot 的定位结果<a class="headerlink" href="#id18" title="链接到此标题。">¶</a></h3>
 <p>在三幅图中追踪同一个编号。DAPI 图像和核质心保持不变。同一个核上的编号发生变化，表示不同方法把它配给了不同的参考细胞。编号代表推断的配对，真实细胞身份未知。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">runs</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Neighborhood"</span><span class="p">:</span> <span class="n">direction</span><span class="p">,</span> <span class="s2">"Area rank"</span><span class="p">:</span> <span class="n">by_area</span><span class="p">,</span> <span class="s2">"Joint"</span><span class="p">:</span> <span class="n">refined</span><span class="p">}</span>
 <span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">compare_localizations</span><span class="p">(</span><span class="n">centers</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">spot</span><span class="o">=</span><span class="n">sid</span><span class="p">,</span> <span class="n">scale_bar</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="o">**</span><span class="n">geometry</span><span class="p">)</span>
@@ -581,8 +600,8 @@ Name: count, dtype: int64
 </div>
 <p><img alt="每个 spot 的细胞数估计与点内定位 图 4" src="_images/localization-figure-4.png" /></p>
 </section>
-<section id="id16">
-<h3>从 spot 中心到推断的细胞核位置<a class="headerlink" href="#id16" title="链接到此标题。">¶</a></h3>
+<section id="id19">
+<h3>从 spot 中心到推断的细胞核位置<a class="headerlink" href="#id19" title="链接到此标题。">¶</a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 在海马视野内选取四个相邻 spot。</span>
 <span class="n">selected</span> <span class="o">=</span> <span class="n">centers</span><span class="p">[</span><span class="n">centers</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mi">10700</span><span class="p">,</span> <span class="mi">11100</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">centers</span><span class="o">.</span><span class="n">y</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="mi">5500</span><span class="p">,</span> <span class="mi">6190</span><span class="p">)]</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"y"</span><span class="p">)</span>
 <span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">within_spot</span><span class="p">(</span><span class="n">selected</span><span class="p">,</span> <span class="n">refined</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">10570</span><span class="p">,</span> <span class="mi">5460</span><span class="p">,</span> <span class="mi">11180</span><span class="p">,</span> <span class="mi">6270</span><span class="p">),</span>
@@ -669,12 +688,17 @@ Name: count, dtype: int64
 </li>
 <li><a class="reference internal" href="#id9">运行映射</a></li>
 <li><a class="reference internal" href="#id10">推断细胞在 spot 内的位置</a><ul>
-<li><a class="reference internal" href="#id11">连续坐标与分割核匹配</a></li>
-<li><a class="reference internal" href="#id12">邻域方向</a></li>
-<li><a class="reference internal" href="#id13">面积排序</a></li>
-<li><a class="reference internal" href="#id14">邻域方向与面积排序</a></li>
-<li><a class="reference internal" href="#id15">对照同一 spot 的定位结果</a></li>
-<li><a class="reference internal" href="#id16">从 spot 中心到推断的细胞核位置</a></li>
+<li><a class="reference internal" href="#id11">坐标代表什么？</a><ul>
+<li><a class="reference internal" href="#id12">从已分配的 spot 出发</a></li>
+<li><a class="reference internal" href="#id13">在整张切片上预测位置</a></li>
+<li><a class="reference internal" href="#id14">匹配到分割核</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id15">邻域方向</a></li>
+<li><a class="reference internal" href="#id16">面积排序</a></li>
+<li><a class="reference internal" href="#id17">邻域方向与面积排序</a></li>
+<li><a class="reference internal" href="#id18">对照同一 spot 的定位结果</a></li>
+<li><a class="reference internal" href="#id19">从 spot 中心到推断的细胞核位置</a></li>
 </ul>
 </li>
 </ul>
