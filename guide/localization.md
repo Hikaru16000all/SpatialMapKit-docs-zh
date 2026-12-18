@@ -270,7 +270,20 @@ print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spo
 
 ## 推断细胞在 spot 内的位置
 
-细胞所属的 spot 保持不变，在圆内将细胞与核一一匹配。三种实验性方法使用不同的线索决定配对，所得坐标均为推断值。
+映射可以告诉我们哪些细胞属于同一个 spot。要把这些细胞分别对应到图中的细胞核，还需要额外线索。以下三种实验性方法都固定原来的 spot 归属，每个核最多分配一次。未匹配的细胞保留空坐标。
+
+### 连续坐标与分割核匹配
+
+还有一类方法直接推断连续坐标 (x, y)。早期坐标实验在已知细胞所属 spot 的条件下比较了以下四种策略。推断位置可能落在两个核之间。
+
+| 方法 | 怎样确定位置 | 适用场景 |
+| --- | --- | --- |
+| [CMAP](https://github.com/SuoLab-GZLab/CMAP) | 把细胞间的联系看作弹簧，通过受力平衡调整位置。 | 根据细胞间关系探索相对排列。 |
+| [CellRefiner](https://github.com/XiangyuKuang/cellrefiner) | 把细胞看作粒子，合成细胞间的吸引力、排斥力和指向 spot 的约束力。 | 探索细胞相互作用对局部排列的影响。 |
+| [SWOT](https://github.com/GaoLabXDU/SWOT) | 以 spot 中心为原点，采样方向和径向偏移。 | 在真实位置未知时生成一种可能的布局。 |
+| [SpaTrio](https://github.com/ZJUFanLab/SpaTrio) | 对多个空间位置的坐标做加权平均。 | 利用多个位置对同一细胞的支持程度推断连续坐标。 |
+
+表中列出的是历史实验策略。例如，`native.solve(method="cellrefiner")` 返回细胞与 spot 的配对，`refine_coordinates` 不会自动运行粒子模型。只有二值配对时，可结合核面积和 RNA 总量使用 `area_rank`。保留了候选位置分数时，才可使用邻域方法。
 
 ### 邻域方向
 
@@ -319,11 +332,6 @@ refined = result.refine_coordinates(segmentation, method="neighborhood_area")
 
 ```python
 print(refined.location_status.value_counts())
-display(pd.DataFrame({
-    "Neighborhood": direction.nucleus_id,
-    "Area rank": by_area.nucleus_id,
-    "Joint": refined.nucleus_id,
-}).loc[refined.spatial_id == sid])
 ```
 
 ```text
@@ -332,16 +340,19 @@ inferred    4303
 Name: count, dtype: int64
 ```
 
-```text
-Neighborhood Area rank Joint
-1629         2864      2864  2864
-1630         3007      3134  3134
-1631         2940      2814  2814
-1632         3162      3045  3045
-1633         2814      2940  2940
-1634         3045      3162  3162
-1635         3134      3007  3007
+### 对照同一 spot 的定位结果
+
+在三幅图中追踪同一个编号。DAPI 图像和核质心保持不变。同一个核上的编号发生变化，表示不同方法把它配给了不同的参考细胞。编号代表推断的配对，真实细胞身份未知。
+
+```python
+runs = {"Neighborhood": direction, "Area rank": by_area, "Joint": refined}
+smk.pl.compare_localizations(centers, runs, spot=sid, scale_bar=10, **geometry)
+plt.show()
 ```
+
+![每个 spot 的细胞数估计与点内定位 图 4](_static/localization-figure-4.png)
+
+### 从 spot 中心到推断的细胞核位置
 
 ```python
 # 在海马视野内选取四个相邻 spot。
@@ -351,4 +362,4 @@ smk.pl.within_spot(selected, refined, bounds=(10570, 5460, 11180, 6270),
 plt.show()
 ```
 
-![每个 spot 的细胞数估计与点内定位 图 4](_static/localization-figure-4.png)
+![每个 spot 的细胞数估计与点内定位 图 5](_static/localization-figure-5.png)
