@@ -47,12 +47,14 @@ from skimage.segmentation import find_boundaries
 ```
 
 ```text
-SpatialMapKit 0.3.0
+SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
 
 使用 [10x Genomics 人乳腺癌 Block A 第 2 张切片](https://www.10xgenomics.com/datasets/human-breast-cancer-block-a-section-2-1-standard-1-1-0)的 Visium 数据及全分辨率 H&E 图像，以独立的 [P26 乳腺肿瘤 Xenium 数据（GEO GSM10116355）](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM10116355)作为参考。
+
+从 [CellViT 项目](https://github.com/TIO-IKIM/CellViT) 下载 [Hörst 等人](https://doi.org/10.1016/j.media.2024.103143)发布的 CellViT-256 权重。
 
 ```python
 name='V1_Breast_Cancer_Block_A_Section_2'
@@ -64,6 +66,9 @@ archive=fetch(name+'/spatial.tar.gz',url+'spatial.tar.gz',10345453)
 tiff=fetch(name+'/image.tif',url+'image.tif',1763006484)
 filename='GSM10116355_P26_Xe5k_cell_feature_matrix.h5'
 sc=Path(os.environ['SMK_P26_COUNTS']) if 'SMK_P26_COUNTS' in os.environ else fetch(filename,'https://ftp.ncbi.nlm.nih.gov/geo/samples/GSM10116nnn/GSM10116355/suppl/'+filename,167930832)
+weights=Path(os.environ['SMK_CELLVIT_WEIGHTS']) if 'SMK_CELLVIT_WEIGHTS' in os.environ else fetch('cellvit256.pth',
+    'https://drive.usercontent.google.com/download?id=1tVYAapUo1Xt8QgCN22Ne1urbbCZkah8q&export=download&confirm=t',
+    187224155)
 ```
 
 ## 读取与预处理
@@ -172,22 +177,11 @@ axes[1].add_patch(Rectangle(((cx-220)*sf+x-12,(cy-220)*sf+y-12),
 plt.show()
 query.uns['spatial']={name:{'scalefactors':scale}}
 left,top,right,bottom=np.rint((np.array(window)+[-12,-12,12,12])/sf).astype(int)
-from skimage.color import rgb2hed
 crop=tifffile.imread(tiff,key=0)[top:bottom,left:right,:3].copy()
-h=np.empty(crop.shape[:2],dtype=np.float32)
-for i in range(0,len(h),256):
-    h[i:i+256]=rgb2hed(crop[i:i+256])[:,:,0]
-nuclear=np.clip(255*h/np.quantile(h,.998),0,255).astype('uint8')
-mask_file=os.getenv('SMK_SECTION2_MASK')
-if mask_file:
-    mask=np.load(mask_file)['labels']
-else:
-    from cellpose.models import CellposeModel
-    detector=CellposeModel(gpu=True,pretrained_model='cpsam_v2')
-    mask=detector.eval(nuclear,diameter=28,batch_size=8,min_size=85)[0]
-assert mask.shape==crop.shape[:2]
-segmentation=smk.pp.segment_cells(query,method='mask',labels=mask,
-                                  scale=1,origin=(left,top))
+segmentation=smk.pp.segment_cells(
+    query, method='cellvit_256', image=crop, model=weights,
+    scale=1, origin=(left,top), batch_size=16, threshold=0.5,
+)
 mid_y,mid_x=cy,cx
 ys,xs=slice(mid_y-220,mid_y+220),slice(mid_x-220,mid_x+220)
 detail=crop[ys,xs]
@@ -195,13 +189,13 @@ edges=find_boundaries(segmentation.labels[ys,xs],mode='inner')
 outlined=detail.copy()
 outlined[edges]=[0,245,220]
 fig,axes=plt.subplots(1,2,figsize=(11,5.5),layout='constrained')
-for ax,img,title in zip(axes,[detail,outlined],['H&E','Cellpose-SAM nuclei']):
+for ax,img,title in zip(axes,[detail,outlined],['H&E','CellViT-256 nuclei']):
     ax.imshow(img,interpolation='none')
     ax.axis('off')
     ax.set_title(title)
 plt.show()
 nuclei=smk.pp.estimate_cells_per_spot(query,method='segmentation',segmentation=segmentation)
-capacity=smk.pp.estimate_cells_per_spot(query,method='cytospace',features=genes)
+capacity=nuclei.copy()
 print('Nuclei in spots:', nuclei.sum())
 fig,ax=plt.subplots(figsize=(6,5))
 tissue(ax)
@@ -210,7 +204,7 @@ coords=xy.loc[query.obs_names].values
 dots=ax.scatter(*coords.T,c=np.asarray(nuclei),s=25,cmap='viridis')
 fig.colorbar(dots,ax=ax,label='Nuclei per spot',shrink=.8)
 plt.show()
-print(query.n_obs,capacity.sum())
+print('Spots without nuclei:', int((capacity==0).sum()))
 ```
 
 ```text
@@ -222,13 +216,13 @@ print(query.n_obs,capacity.sum())
 ![Visium 核位置推断 图 2](_static/visium-figure-2.png)
 
 ```text
-Nuclei in spots: 3555
+Nuclei in spots: 7404
 ```
 
 ![Visium 核位置推断 图 3](_static/visium-figure-3.png)
 
 ```text
-851 3830
+Spots without nuclei: 22
 ```
 
 ## 运行映射
@@ -248,7 +242,7 @@ if 'centered_cosine' not in {m['id'] for m in smk.methods.list()}:
     smk.methods.register('centered_cosine',adapter=centered_cosine,
                      version='1',tasks=['spot_capacity'])
 result=(smk.Mapping(ref,st,task='spot_capacity')
-        .prepare(features=genes,capacity=capacity,capacity_source='cytospace_rna_estimate',transform=None)
+        .prepare(features=genes,capacity=capacity,capacity_source='image_estimate',transform=None)
         .solve(method='centered_cosine',seed=50))
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
@@ -263,7 +257,9 @@ assert refined.refinement_method.eq('neighborhood_area').all()
 print(refined.location_status.value_counts().to_string())
 assert refined.spatial_id.equals(result.assignments.spatial_id)
 located=refined.dropna(subset=['nucleus_id'])
+assert len(located)==len(refined)==capacity.sum()
 assert located.nucleus_id.is_unique
+assert refined.spatial_id.value_counts().reindex(query.obs_names,fill_value=0).eq(capacity).all()
 assert refined.loc[refined.nucleus_id.isna(),['x','y']].isna().all().all()
 fig,axes=plt.subplots(1,2,figsize=(11,5),layout='constrained')
 for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
@@ -281,8 +277,7 @@ plt.show()
 
 ```text
 location_status
-unmatched    1928
-inferred     1902
+inferred    7404
 ```
 
 ![Visium 核位置推断 图 4](_static/visium-figure-4.png)
@@ -294,19 +289,19 @@ prediction=result.transfer(reference[:,held].to_df(),reduce='sum')
 valid=prediction.obs.prediction_valid
 obs=query[valid,held].to_df()
 pred=prediction[valid].to_df()
-assert obs.index.equals(pred.index)
+assert obs.index.equals(pred.index) and valid.eq(capacity>0).all()
 
 print(f'{valid.sum()} / {len(valid)} spots with predictions')
 ```
 
 ```text
-851 / 851 spots with predictions
+829 / 851 spots with predictions
 ```
 
 ## 结果可视化
 
 ```python
-examples = ['KRT19','CCND1','LDHA']
+examples = ['KRT19','CCND1','TUBB']
 assert set(examples) <= set(held) and not set(examples).intersection(genes)
 fig,axes=plt.subplots(2,3,figsize=(13,9),layout='constrained')
 for j,g in enumerate(examples):
