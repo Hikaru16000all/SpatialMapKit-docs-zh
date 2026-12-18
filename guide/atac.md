@@ -3,45 +3,10 @@
 ## 导入软件包
 
 ```python
-from pathlib import Path
-import os, sys, tempfile, json, subprocess, shutil, gzip
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import scipy.sparse as sp
-import h5py
-import matplotlib.pyplot as plt
 import spatialmapkit as smk
-
-print("SpatialMapKit", smk.__version__)
-rng = np.random.default_rng(50)
-cache = Path(os.getenv("SMK_RAW", "raw")).resolve()
-cache.mkdir(exist_ok=True, parents=True)
-run = Path(tempfile.mkdtemp(prefix="smk_", dir=".")).resolve()
-print("Run folder", run.name)
-%matplotlib inline
-
-
-def fetch(name, url, size=None, interval=None):
-    path = cache / name
-    if not path.exists():
-        part = run / (name + ".part")
-        cmd = ["curl", "-fsSL", "--retry", "2", "--connect-timeout", "25"]
-        if interval:
-            cmd += ["--range", interval, "--max-filesize", str(size)]
-        subprocess.run(cmd + [url, "-o", str(part)], check=True)
-        if size and part.stat().st_size != size:
-            raise ValueError(f"Size mismatch: {name}")
-        shutil.move(part, path)
-        print("Download", name)
-    else:
-        print("Cached file", name)
-    if size and path.stat().st_size != size:
-        raise ValueError(f"Check {name} version")
-    return path
-```
-
-```text
-SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -53,51 +18,15 @@ eSpatial 的 Slide-tags 数据提供人黑色素瘤配对的细胞核 RNA 计数
 下载 eSpatial Slide-tags 数据与 UCSC hg38 RefSeq 注释。
 
 ```python
-base = "https://raw.githubusercontent.com/xmuhuanglab/eSpatial/2b481448c5ad733387baa36d0fbc5ebc3fb24a91/Data/"
-rna = fetch("slide.rds", base + "exp.mat.rds", 16235642)
-peaks = fetch("cre.mat.rds", base + "cre.mat.rds", 6348649)
-coords = fetch("cells.coordinates.rds", base + "cells.coordinates.rds", 40609)
-annotation = fetch(
-    "refGene.txt.gz",
-    "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/refGene.txt.gz",
-)
+files = smk.datasets.slide_tags()
 ```
 
 ## 读取与预处理
 
 ```python
-import scipy.io as io
-
-rcode = """
-suppressPackageStartupMessages(library(Matrix))
-suppressPackageStartupMessages(library(SeuratObject))
-args=commandArgs(TRUE)
-rna=readRDS(args[1])
-peaks=readRDS(args[2])
-coord=Embeddings(readRDS(args[3]))
-ids=colnames(rna)
-stopifnot(!anyDuplicated(ids),setequal(ids,colnames(peaks)),setequal(ids,rownames(coord)))
-writeMM(rna,"rna.mtx")
-writeMM(peaks[,ids],"peaks.mtx")
-writeLines(rownames(rna),"genes.txt")
-writeLines(rownames(peaks),"peaks.txt")
-write.csv(coord[ids,],"xy.csv")
-"""
-script = run / "extract.R"
-script.write_text(rcode, encoding="utf8")
-subprocess.run(
-    ["Rscript", str(script), str(rna), str(peaks), str(coords)], cwd=run, check=True
-)
-xy = pd.read_csv(run / "xy.csv", index_col=0)
-X = io.mmread(run / "rna.mtx", spmatrix=True).T.tocsr()
-A = io.mmread(run / "peaks.mtx", spmatrix=True).T.tocsr()
-genes = pd.Index((run / "genes.txt").read_text().splitlines())
-regions = pd.Series((run / "peaks.txt").read_text().splitlines()).str.rsplit(
-    "-", n=2, expand=True
-)
-midpoint = (regions[1].astype(int) + regions[2].astype(int)) // 2
-assert X.shape[0] == A.shape[0] == len(xy)
-print(X.shape, A.shape)
+data = smk.io.read_slide_tags(files.rna, files.peaks, files.coords)
+all_xy = pd.DataFrame(data.obsm["spatial"], index=data.obs_names)
+print(data.shape, data.obsm["peaks"].shape)
 ```
 
 ```text
@@ -106,46 +35,19 @@ print(X.shape, A.shape)
 
 ```python
 markers = ["AHCYL2", "POLR2F", "MAML3"]
-ref = pd.read_csv(annotation, sep="\t", header=None, low_memory=False)
-scores = {}
-depth = A.sum(axis=1).A1
-for gene in markers:
-    rows = ref[(ref[12] == gene) & ref[1].str.startswith("NM_")]
-    feat = rows.loc[(rows[5] - rows[4]).idxmax()]
-    left = feat[4] - (2000 if feat[3] == "+" else 0)
-    right = feat[5] + (2000 if feat[3] == "-" else 0)
-    mask = regions[0].eq(feat[2]) & midpoint.ge(left) & midpoint.lt(right)
-    assert mask.sum() >= 2
-    scores[gene] = (
-        A[:, mask.to_numpy()].sum(1).A1 * 1e4 / np.where(depth > 0, depth, np.nan)
-    )
-activity = pd.DataFrame(scores, index=xy.index)
-rows = rng.permutation(np.flatnonzero((depth > 0) & (X.sum(1).A1 > 0)))
-q, r = rows[: len(rows) // 3], rows[len(rows) // 3 :]
-cols = np.argsort(-X[r].sum(0).A1.astype(float))[:1200]
-df = pd.DataFrame(X[:, cols].toarray().astype(int), index=xy.index, columns=genes[cols])
-Q, R = df.iloc[q], df.iloc[r]
-assay, truth = activity.iloc[r], activity.iloc[q]
-title = "Slide-tags melanoma"
-all_xy = xy.copy()
+activity = smk.pp.gene_activity_from_refseq(data, files.annotation, markers, upstream=2000)
+query, reference = smk.pp.split_paired_rna(data, activity, n_genes=1200, seed=50)
+assay, truth = activity.loc[reference.obs_names], activity.loc[query.obs_names]
 ```
 
 ```python
-genes = Q.columns.intersection(R.columns, sort=False)
-genes = genes[(R[genes].sum() > 0) & (Q[genes].sum() > 0)]
-Q, R = Q[genes], R[genes]
-Q, R = Q.loc[Q.sum(axis=1) > 0], R.loc[R.sum(axis=1) > 0]
-xy = xy.loc[Q.index].copy()
-xy.columns = ["x", "y"]
-assert Q.index.is_unique and R.index.is_unique and Q.columns.is_unique
-assert Q.index.intersection(R.index).empty
-assert len(R) >= len(Q) > 0 and np.isfinite(xy.values).all()
-print("Query, reference, shared features", len(Q), len(R), len(genes))
+Q, R, xy = smk.pp.align_rna(query, reference)
+print(Q.shape, R.shape)
 display(Q.iloc[:3, :5])
 ```
 
 ```text
-Query, reference, shared features 664 1328 1200
+(664, 1200) (1328, 1200)
 ```
 
 ```text
@@ -191,9 +93,6 @@ result = prepared.solve(method="cosine")
 m = result.assignments.set_index("spatial_id").loc[Q.index]
 assert m.reference_id.is_unique and m.reference_id.isin(R.index).all()
 assert len(m) == len(Q)
-out = run / "result"
-out.mkdir()
-m.to_csv(out / "mapping.csv")
 display(m[["reference_id"]].head())
 ```
 

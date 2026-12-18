@@ -248,14 +248,10 @@
 <h1>CosMx：肺癌组织跨视野映射<a class="headerlink" href="#cosmx" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-
-<span class="n">raw</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SMK_RAW"</span><span class="p">,</span> <span class="s2">"raw"</span><span class="p">))</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-<span class="n">raw</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">spatialmapkit</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">smk</span>
 </pre></div>
 </div>
 </section>
@@ -264,82 +260,25 @@
 <p>NanoString CosMx 的 Lung5 第 2 次重复提供福尔马林固定、石蜡包埋的非小细胞肺癌组织单细胞 RNA 计数、荧光图和分割掩膜。</p>
 <p><strong>数据来源与引用</strong>　<a class="reference external" href="https://squidpy.scverse.org/en/stable/notebooks/tutorials/tutorial_nanostring.html">Squidpy 收录的 NanoString Lung5 数据说明</a> · <a class="reference external" href="https://doi.org/10.1038/s41587-022-01483-z">He 等，Nature Biotechnology，2022</a></p>
 <p>从同一样本读取表达及影像。下载计数表前 25 MB 获取前两个视野，并用完整元数据核对细胞 ID。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">base</span> <span class="o">=</span> <span class="s2">"https://nanostring-public-share.s3.us-west-2.amazonaws.com/SMI/Lung5_Rep2/"</span>
-<span class="n">files</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">"CellComposite/CellComposite_F001.jpg"</span><span class="p">,</span>
-    <span class="s2">"CellLabels/CellLabels_F001.tif"</span><span class="p">,</span>
-    <span class="s2">"Lung5_Rep2_metadata_file.csv"</span><span class="p">,</span>
-    <span class="s2">"Lung5_Rep2_exprMat_file.csv"</span><span class="p">,</span>
-<span class="p">]</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">fetch</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">out</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">opts</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"-r"</span><span class="p">,</span> <span class="s2">"0-24999999"</span><span class="p">]</span> <span class="k">if</span> <span class="s2">"exprMat"</span> <span class="ow">in</span> <span class="n">name</span> <span class="k">else</span> <span class="p">[]</span>
-        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-            <span class="p">[</span><span class="s2">"curl"</span><span class="p">,</span> <span class="s2">"-fsSL"</span><span class="p">,</span> <span class="s2">"--retry"</span><span class="p">,</span> <span class="s2">"4"</span><span class="p">,</span> <span class="o">*</span><span class="n">opts</span><span class="p">,</span> <span class="n">base</span> <span class="o">+</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">out</span><span class="p">)],</span>
-            <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="n">out</span>
-
-
-<span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span> <span class="k">as</span> <span class="n">pool</span><span class="p">:</span>
-    <span class="n">background</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">meta</span><span class="p">,</span> <span class="n">counts</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">fetch</span><span class="p">,</span> <span class="n">files</span><span class="p">))</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">files</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">datasets</span><span class="o">.</span><span class="n">cosmx_lung</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="id3">
 <h2>读取与预处理<a class="headerlink" href="#id3" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">tifffile</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">spatialmapkit</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">smk</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnnData</span>
-
-<span class="n">image</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">background</span><span class="p">)</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">))</span>
-<span class="n">mask</span> <span class="o">=</span> <span class="n">tifffile</span><span class="o">.</span><span class="n">imread</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
-<span class="k">assert</span> <span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="n">mask</span><span class="o">.</span><span class="n">shape</span>
-<span class="n">metadata</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
-<span class="n">a</span> <span class="o">=</span> <span class="n">metadata</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">metadata</span><span class="o">.</span><span class="n">fov</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">metadata</span><span class="o">.</span><span class="n">cell_ID</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)]</span>
-<span class="n">x</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">CenterX_local_px</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">y</span> <span class="o">=</span> <span class="n">mask</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">a</span><span class="o">.</span><span class="n">CenterY_local_px</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">agreement</span> <span class="o">=</span> <span class="p">(</span><span class="n">mask</span><span class="p">[</span><span class="n">y</span><span class="p">,</span> <span class="n">x</span><span class="p">]</span> <span class="o">==</span> <span class="n">a</span><span class="o">.</span><span class="n">cell_ID</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">())</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
-<span class="k">assert</span> <span class="n">agreement</span> <span class="o">&gt;</span> <span class="mf">0.99</span>
-<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">agreement</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span><span class="p">,</span> <span class="n">metadata</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">mask</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_cosmx_fields</span><span class="p">(</span>
+    <span class="n">files</span><span class="o">.</span><span class="n">counts</span><span class="p">,</span> <span class="n">files</span><span class="o">.</span><span class="n">metadata</span><span class="p">,</span> <span class="n">files</span><span class="o">.</span><span class="n">image</span><span class="p">,</span> <span class="n">files</span><span class="o">.</span><span class="n">mask</span><span class="p">,</span> <span class="n">fovs</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">partial</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>2304 0.9991319444444444
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"EPCAM"</span><span class="p">,</span> <span class="s2">"CD74"</span><span class="p">]</span>
+<span class="n">st</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">qids</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">prepare_cosmx</span><span class="p">(</span>
+    <span class="n">df</span><span class="p">,</span> <span class="n">metadata</span><span class="p">,</span> <span class="n">query_fov</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">reference_fov</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">heldout</span><span class="o">=</span><span class="n">markers</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
-
-<span class="n">prefix</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">prefix</span><span class="p">[:</span> <span class="n">prefix</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)]))</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="o">.</span><span class="n">fov</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">df</span><span class="o">.</span><span class="n">cell_ID</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)]</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span>
-    <span class="p">[</span><span class="s2">"fov"</span><span class="p">,</span> <span class="s2">"cell_ID"</span><span class="p">],</span> <span class="n">verify_integrity</span><span class="o">=</span><span class="kc">True</span>
-<span class="p">)</span>
-<span class="n">expected</span> <span class="o">=</span> <span class="n">metadata</span><span class="p">[</span><span class="n">metadata</span><span class="o">.</span><span class="n">fov</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">metadata</span><span class="o">.</span><span class="n">cell_ID</span><span class="o">.</span><span class="n">gt</span><span class="p">(</span><span class="mi">0</span><span class="p">)]</span>
-<span class="k">assert</span> <span class="nb">set</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">index</span><span class="p">)</span> <span class="o">==</span> <span class="nb">set</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">expected</span><span class="o">.</span><span class="n">fov</span><span class="p">,</span> <span class="n">expected</span><span class="o">.</span><span class="n">cell_ID</span><span class="p">))</span>
-<span class="n">genes</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span>
-    <span class="o">~</span><span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span>
-        <span class="s2">"^(NegPrb|Negative|SystemControl|FalseCode|Blank)"</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span>
-    <span class="p">)</span>
-<span class="p">]</span>
-<span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"EPCAM"</span><span class="p">,</span> <span class="s2">"CD74"</span><span class="p">]</span>
-<span class="n">train</span> <span class="o">=</span> <span class="n">genes</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">markers</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="n">train</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span>
-<span class="n">q</span><span class="p">,</span> <span class="n">r</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">(),</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<span class="n">qids</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-<span class="n">q</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="s2">"f1_"</span> <span class="o">+</span> <span class="n">q</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
-<span class="n">r</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="s2">"f2_"</span> <span class="o">+</span> <span class="n">r</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
-<span class="n">used</span> <span class="o">=</span> <span class="n">train</span><span class="p">[(</span><span class="n">q</span><span class="p">[</span><span class="n">train</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">train</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)]</span>
-<span class="n">st</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">AnnData</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="n">used</span><span class="p">]),</span> <span class="n">AnnData</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">used</span><span class="p">])</span>
-<span class="n">st</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"spatial"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">a</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s2">"cell_ID"</span><span class="p">)</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">qids</span><span class="p">,</span> <span class="p">[</span><span class="s2">"CenterX_local_px"</span><span class="p">,</span> <span class="s2">"CenterY_local_px"</span><span class="p">]]</span><span class="o">.</span><span class="n">values</span>
-<span class="p">)</span>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(2302, 958) (3664, 958)
 </pre></div>
 </div>
 </section>

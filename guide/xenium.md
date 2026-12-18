@@ -3,45 +3,10 @@
 ## 导入软件包
 
 ```python
-from pathlib import Path
-import os, sys, tempfile, json, subprocess, shutil, gzip
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import scipy.sparse as sp
-import h5py
-import matplotlib.pyplot as plt
 import spatialmapkit as smk
-
-print("SpatialMapKit", smk.__version__)
-rng = np.random.default_rng(50)
-cache = Path(os.getenv("SMK_RAW", "raw")).resolve()
-cache.mkdir(exist_ok=True, parents=True)
-run = Path(tempfile.mkdtemp(prefix="smk_", dir=".")).resolve()
-print("Run folder", run.name)
-%matplotlib inline
-
-
-def fetch(name, url, size=None, interval=None):
-    path = cache / name
-    if not path.exists():
-        part = run / (name + ".part")
-        cmd = ["curl", "-fsSL", "--retry", "2", "--connect-timeout", "25"]
-        if interval:
-            cmd += ["--range", interval, "--max-filesize", str(size)]
-        subprocess.run(cmd + [url, "-o", str(part)], check=True)
-        if size and part.stat().st_size != size:
-            raise ValueError(f"Size mismatch: {name}")
-        shutil.move(part, path)
-        print("Download", name)
-    else:
-        print("Cached file", name)
-    if size and path.stat().st_size != size:
-        raise ValueError(f"Check {name} version")
-    return path
-```
-
-```text
-SpatialMapKit 0.3.1.dev0
 ```
 
 ## 下载数据
@@ -53,100 +18,11 @@ SpatialMapKit 0.3.1.dev0
 通过 HTTP 范围请求读取 10x 原始压缩包中的指定文件。用 SMK_RAW 指定缓存位置，两个成像文件共约 740 MB。
 
 ```python
-import struct, zlib
-
-url = "https://s3-us-west-2.amazonaws.com/10x.files/samples/xenium/4.0.0/Xenium_V1_Human_Kidney_FFPE_Protein_updated/Xenium_V1_Human_Kidney_FFPE_Protein_updated_outs.zip"
-
-
-def member(name, start, length, size):
-    path = cache / name
-    if not path.exists():
-        record = fetch(
-            name + ".record", url, length, f"{start}-{start + length - 1}"
-        ).read_bytes()
-        assert record[:4] == b"PK\x03\x04"
-        n, extra = struct.unpack_from("<HH", record, 26)
-        assert record[30 : 30 + n].decode().endswith(name)
-        body = record[30 + n + extra :]
-        data = zlib.decompress(body, -15) if record[8] == 8 else body[:size]
-        assert len(data) == size
-        path.write_bytes(data)
-    else:
-        print("Cached file", name)
-    assert path.stat().st_size == size
-    return path
-
-
-counts = member("cell_feature_matrix.h5", 18829403953, 31752502, 32075495)
-cells = member("cells.csv.gz", 18861156455, 26252398, 26951367)
+files = smk.datasets.xenium_kidney()
 ```
 
 ```python
-import tifffile, zlib, struct
-from xml.etree import ElementTree
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-
-
-def extract_member(path, key, start, size, expected):
-    if path.exists() and path.stat().st_size == expected:
-        return path
-
-    def chunk(i):
-        left = start + i * 3000000
-        right = min(start + size + 200, left + 3000000)
-        name = f"{path.name}.{i:04d}.part"
-        part = run / name
-        subprocess.run(
-            [
-                "curl",
-                "-fsSL",
-                "--retry",
-                "4",
-                "-r",
-                f"{left}-{right - 1}",
-                "--max-filesize",
-                str(right - left),
-                url,
-                "-o",
-                str(part),
-            ],
-            check=True,
-        )
-        assert part.stat().st_size == right - left
-        return part
-
-    dec = zlib.decompressobj(-15)
-    with ThreadPoolExecutor(6) as pool, path.open("xb") as f:
-        for i, part in enumerate(
-            pool.map(chunk, range((size + 200 + 2999999) // 3000000))
-        ):
-            data = part.read_bytes()
-            if i == 0:
-                n, extra = struct.unpack_from("<HH", data, 26)
-                assert data[30 : 30 + n].decode() == key
-                data = data[30 + n + extra :]
-            f.write(dec.decompress(data))
-        assert dec.eof and f.tell() == expected
-    return path
-
-
-dapi = extract_member(
-    cache / "ch0000_dapi.ome.tif",
-    "morphology_focus/ch0000_dapi.ome.tif",
-    6060896169,
-    699043725,
-    699058463,
-)
-boundary_file = extract_member(
-    cache / "cells.parquet", "cell_boundaries.parquet", 35637498251, 39674111, 40493144
-)
-with tifffile.TiffFile(dapi) as tif:
-    pixels = ElementTree.fromstring(tif.ome_metadata).find(".//{*}Pixels")
-    pixel_size = float(pixels.attrib["PhysicalSizeX"])
-    assert float(pixels.attrib["PhysicalSizeY"]) == pixel_size == 0.2125
-    height, width = tif.pages[0].shape
-    overview = tif.pages[0].pages[3].asarray(maxworkers=2)
+overview, pixel_size, (height, width) = smk.io.read_ome_overview(files.dapi, level=3)
 print(overview.shape, pixel_size)
 ```
 
@@ -157,59 +33,20 @@ print(overview.shape, pixel_size)
 ## 读取与预处理
 
 ```python
-def tenx(path):
-    with h5py.File(path) as h:
-        g = h["matrix"]
-        X = sp.csr_matrix(
-            (g["data"][:].astype("int32"), g["indices"][:], g["indptr"][:]),
-            shape=tuple(g["shape"][:][::-1]),
-        )
-        return (
-            X,
-            pd.Index(g["barcodes"][:].astype(str)),
-            pd.Index(g["features/name"][:].astype(str)),
-            g["features/feature_type"][:].astype(str),
-        )
-
-
-def panel(X, ids, features, rows, cols):
-    return pd.DataFrame(
-        X[rows][:, cols].toarray(), index=ids[rows], columns=features[cols]
-    )
-
-
-X, ids, names, kinds = tenx(counts)
-coords = pd.read_csv(
-    cells, usecols=["cell_id", "x_centroid", "y_centroid"], index_col="cell_id"
-).loc[ids]
-rna = np.where(kinds == "Gene Expression")[0]
-adt = np.where(kinds == "Protein Expression")[0]
-ok = np.asarray(X[:, rna].sum(1)).ravel() > 0
-dist = np.linalg.norm(coords.to_numpy() - coords.median().to_numpy(), axis=1)
-q = np.argsort(np.where(ok, dist, np.inf))[:600]
-r = rng.choice(np.flatnonzero(ok & (dist > dist[q].max() + 100)), 2000, replace=False)
-Q, R = [panel(X, ids, names, rows, rna) for rows in (q, r)]
-xy = coords.loc[Q.index]
-assay = None
-title = "Xenium RCC"
+cells = smk.io.read_xenium_assays(files.counts, files.cells)
+query, reference = smk.pp.spatial_split(
+    cells, n_query=600, n_reference=2000, gap=100, seed=50
+)
 ```
 
 ```python
-genes = Q.columns.intersection(R.columns, sort=False)
-genes = genes[(R[genes].sum() > 0) & (Q[genes].sum() > 0)]
-Q, R = Q[genes], R[genes]
-Q, R = Q.loc[Q.sum(axis=1) > 0], R.loc[R.sum(axis=1) > 0]
-xy = xy.loc[Q.index].copy()
-xy.columns = ["x", "y"]
-assert Q.index.is_unique and R.index.is_unique and Q.columns.is_unique
-assert Q.index.intersection(R.index).empty
-assert len(R) >= len(Q) > 0 and np.isfinite(xy.values).all()
-print("Query, reference, shared features", len(Q), len(R), len(genes))
+Q, R, xy = smk.pp.align_rna(query, reference)
+print(Q.shape, R.shape)
 display(Q.iloc[:3, :5])
 ```
 
 ```text
-Query, reference, shared features 600 2000 403
+(600, 403) (2000, 403)
 ```
 
 ```text
@@ -225,7 +62,7 @@ jffdfgfd-1       0     0      0      0      0
 # 肾癌 DAPI 视野以微米为单位，读取图像前先换算成像素。
 box = np.array([5830, 2330, 6260, 2760])
 px = np.rint(box / pixel_size).astype(int)
-crop = smk.pl.read_crop(dapi, px)
+crop = smk.pl.read_crop(files.dapi, px)
 extent = px[[0, 2, 3, 1]] * pixel_size
 smk.pl.tissue(crop, bounds=box, extent=extent, overview=overview,
               overview_extent=(0, width * pixel_size, height * pixel_size, 0),
@@ -257,9 +94,6 @@ result = prepared.solve(method="cosine")
 m = result.assignments.set_index("spatial_id").loc[Q.index]
 assert m.reference_id.is_unique and m.reference_id.isin(R.index).all()
 assert len(m) == len(Q)
-out = run / "result"
-out.mkdir()
-m.to_csv(out / "mapping.csv")
 display(m[["reference_id"]].head())
 ```
 
@@ -279,7 +113,7 @@ markers = ["PTPRC", "HLA-DRA", "CD68"]
 obs = Q[markers]
 ```
 
-**重建留出基因表达**
+**重建参与映射的基因**
 
 ```python
 pred = result.reconstruct(features=markers).to_df().loc[obs.index]
@@ -289,9 +123,10 @@ pred = result.reconstruct(features=markers).to_df().loc[obs.index]
 
 ```python
 # 细胞轮廓与图像范围都使用微米坐标。
-cells = smk.pl.outlines(pd.read_parquet(boundary_file), ids=obs.index)
+cells = smk.pl.outlines(pd.read_parquet(files.boundaries), ids=obs.index)
 smk.pl.spatial_compare(obs, pred, markers, footprints=cells,
                        image=crop, extent=extent, scale_bar=50, unit="RNA count",
+                       labels=("Measured", "Reconstructed"),
                        cmap="fluorescence", percentile=100, alpha=0.72)
 plt.show()
 ```

@@ -248,33 +248,10 @@
 <h1>MERFISH：小鼠视觉皮层<a class="headerlink" href="#merfish" title="链接到此标题。">¶</a></h1>
 <section id="id1">
 <h2>导入软件包<a class="headerlink" href="#id1" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span>
-
-<span class="n">raw</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SMK_RAW"</span><span class="p">,</span> <span class="s2">"raw"</span><span class="p">))</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-<span class="n">raw</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">download</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-    <span class="n">path</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">/</span> <span class="n">filename</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-            <span class="p">[</span><span class="s2">"curl"</span><span class="p">,</span> <span class="s2">"-fsSL"</span><span class="p">,</span> <span class="s2">"--retry"</span><span class="p">,</span> <span class="s2">"3"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)],</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span>
-        <span class="p">)</span>
-    <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span> <span class="o">!=</span> <span class="n">size</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unexpected file size for </span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">path</span>
-
-
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">tifffile</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">spatialmapkit</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">smk</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">anndata</span><span class="w"> </span><span class="kn">import</span> <span class="n">AnnData</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.ndimage</span><span class="w"> </span><span class="kn">import</span> <span class="n">map_coordinates</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.optimize</span><span class="w"> </span><span class="kn">import</span> <span class="n">differential_evolution</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 </pre></div>
 </div>
 </section>
@@ -283,67 +260,30 @@
 <p>Allen VISp 的 SpaceTx 数据包含小鼠视觉皮层 MERFISH 单细胞 RNA 计数、细胞坐标和拼接的 DAPI 投影图。</p>
 <p><strong>数据来源与引用</strong>　<a class="reference external" href="https://github.com/spacetx-spacejam/data">Allen VISp SpaceTx release</a></p>
 <p>从同一样本读取表达和影像数据。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">base</span> <span class="o">=</span> <span class="s2">"https://s3.amazonaws.com/starfish.data.spacetx/spacejam2/MERFISH_Allen_VISp/"</span>
-<span class="n">file</span> <span class="o">=</span> <span class="n">download</span><span class="p">(</span><span class="s2">"fixed_1001844875.csv"</span><span class="p">,</span> <span class="n">base</span> <span class="o">+</span> <span class="s2">"fixed_1001844875.csv"</span><span class="p">,</span> <span class="mi">1536640</span><span class="p">)</span>
-<span class="n">photo</span> <span class="o">=</span> <span class="n">download</span><span class="p">(</span><span class="s2">"DAPI_Overview.tif"</span><span class="p">,</span> <span class="n">base</span> <span class="o">+</span> <span class="s2">"DAPI_Overview.tif"</span><span class="p">,</span> <span class="mi">841150632</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">files</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">datasets</span><span class="o">.</span><span class="n">merfish_visp</span><span class="p">()</span>
 </pre></div>
 </div>
 </section>
 <section id="id3">
 <h2>读取与预处理<a class="headerlink" href="#id3" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">table</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">file</span><span class="p">)</span>
-<span class="n">xy</span> <span class="o">=</span> <span class="n">table</span><span class="p">[[</span><span class="s2">"x_um"</span><span class="p">,</span> <span class="s2">"y_um"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
-<span class="n">tissue</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">fromarray</span><span class="p">(</span><span class="n">tifffile</span><span class="o">.</span><span class="n">imread</span><span class="p">(</span><span class="n">photo</span><span class="p">))</span><span class="o">.</span><span class="n">resize</span><span class="p">(</span>
-    <span class="p">(</span><span class="mi">1956</span><span class="p">,</span> <span class="mi">2150</span><span class="p">),</span> <span class="n">Image</span><span class="o">.</span><span class="n">Resampling</span><span class="o">.</span><span class="n">BOX</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">table</span><span class="p">,</span> <span class="n">field</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">io</span><span class="o">.</span><span class="n">read_merfish_image</span><span class="p">(</span><span class="n">files</span><span class="o">.</span><span class="n">counts</span><span class="p">,</span> <span class="n">files</span><span class="o">.</span><span class="n">image</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">1956</span><span class="p">,</span> <span class="mi">2150</span><span class="p">))</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pixels</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">register_dapi</span><span class="p">(</span>
+    <span class="n">table</span><span class="p">[[</span><span class="s2">"x_um"</span><span class="p">,</span> <span class="s2">"y_um"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span> <span class="n">field</span><span class="p">,</span> <span class="n">n_fit</span><span class="o">=</span><span class="mi">1500</span><span class="p">,</span>
+    <span class="n">bounds</span><span class="o">=</span><span class="p">[(</span><span class="mf">1.055</span><span class="p">,</span> <span class="mf">1.145</span><span class="p">),</span> <span class="p">(</span><span class="mf">1.07</span><span class="p">,</span> <span class="mf">1.15</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">8</span><span class="p">,</span> <span class="mi">115</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="mi">130</span><span class="p">)],</span>
 <span class="p">)</span>
-<span class="n">field</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">tissue</span><span class="p">)</span>
-<span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2399</span>
 </pre></div>
 </div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fit</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xy</span><span class="p">),</span> <span class="mi">1500</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xy</span><span class="p">)),</span> <span class="n">fit</span><span class="p">)</span>
-<span class="n">u</span> <span class="o">=</span> <span class="n">xy</span> <span class="o">-</span> <span class="n">xy</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">project</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
-    <span class="n">sx</span><span class="p">,</span> <span class="n">sy</span><span class="p">,</span> <span class="n">dx</span><span class="p">,</span> <span class="n">dy</span> <span class="o">=</span> <span class="n">v</span>
-    <span class="k">return</span> <span class="n">u</span> <span class="o">/</span> <span class="p">[</span><span class="n">sx</span><span class="p">,</span> <span class="n">sy</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">dx</span><span class="p">,</span> <span class="n">dy</span><span class="p">]</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">brightness</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">ids</span><span class="p">):</span>
-    <span class="k">return</span> <span class="n">map_coordinates</span><span class="p">(</span><span class="n">field</span><span class="p">,</span> <span class="n">project</span><span class="p">(</span><span class="n">v</span><span class="p">)[</span><span class="n">ids</span><span class="p">,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
-
-
-<span class="n">v</span> <span class="o">=</span> <span class="n">differential_evolution</span><span class="p">(</span>
-    <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="o">-</span><span class="n">brightness</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">fit</span><span class="p">),</span>
-    <span class="p">[(</span><span class="mf">1.055</span><span class="p">,</span> <span class="mf">1.145</span><span class="p">),</span> <span class="p">(</span><span class="mf">1.07</span><span class="p">,</span> <span class="mf">1.15</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">8</span><span class="p">,</span> <span class="mi">115</span><span class="p">),</span> <span class="p">(</span><span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="mi">130</span><span class="p">)],</span>
-    <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
-    <span class="n">popsize</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span>
-    <span class="n">maxiter</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
-<span class="p">)</span><span class="o">.</span><span class="n">x</span>
-<span class="n">controls</span> <span class="o">=</span> <span class="p">[</span><span class="n">brightness</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">test</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">[</span><span class="o">-</span><span class="mi">20</span><span class="p">,</span> <span class="mi">20</span><span class="p">]]</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">brightness</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">test</span><span class="p">),</span> <span class="n">controls</span><span class="p">)</span>
-<span class="k">assert</span> <span class="n">brightness</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">test</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1.5</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">controls</span><span class="p">)</span>
-<span class="n">pixels</span> <span class="o">=</span> <span class="n">project</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Gad2"</span><span class="p">,</span> <span class="s2">"Slc17a7"</span><span class="p">]</span>
+<span class="n">st</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">assay</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">prepare_merfish</span><span class="p">(</span>
+    <span class="n">table</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="n">table</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">2</span><span class="p">:</span><span class="n">table</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="s2">"area"</span><span class="p">)],</span>
+    <span class="n">heldout</span><span class="o">=</span><span class="n">markers</span><span class="p">,</span> <span class="n">n_query</span><span class="o">=</span><span class="mi">799</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 </pre></div>
 </div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>[1.07839569 1.07868533 7.36163481 7.87802944] 8698.362625139043 [np.float64(3326.436040044494), np.float64(3151.845383759733)]
-</pre></div>
-</div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">panel</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="mi">2</span> <span class="p">:</span> <span class="n">table</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">get_loc</span><span class="p">(</span><span class="s2">"area"</span><span class="p">)]</span>
-<span class="n">markers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Gad2"</span><span class="p">,</span> <span class="s2">"Slc17a7"</span><span class="p">]</span>
-<span class="n">train</span> <span class="o">=</span> <span class="n">panel</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">markers</span><span class="p">,</span> <span class="n">sort</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">counts</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">train</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<span class="n">counts</span><span class="o">.</span><span class="n">index</span> <span class="o">=</span> <span class="s2">"cell_"</span> <span class="o">+</span> <span class="n">table</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
-<span class="n">eligible</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">values</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"Excluded for zero training counts:"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">eligible</span><span class="p">))</span>
-<span class="n">ids</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">50</span><span class="p">)</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">eligible</span><span class="p">)</span>
-<span class="n">q</span><span class="p">,</span> <span class="n">r</span> <span class="o">=</span> <span class="n">ids</span><span class="p">[:</span><span class="mi">799</span><span class="p">],</span> <span class="n">ids</span><span class="p">[</span><span class="mi">799</span><span class="p">:]</span>
-<span class="n">st</span><span class="p">,</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">AnnData</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">q</span><span class="p">]),</span> <span class="n">AnnData</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">r</span><span class="p">])</span>
-<span class="n">st</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"spatial"</span><span class="p">]</span> <span class="o">=</span> <span class="n">xy</span><span class="p">[</span><span class="n">q</span><span class="p">]</span>
-</pre></div>
-</div>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Excluded for zero training counts: 23
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>(799, 266) (1577, 266)
 </pre></div>
 </div>
 </section>
@@ -365,8 +305,7 @@
 </section>
 <section id="id6">
 <h2>转移特征<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assay</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="n">markers</span><span class="p">]</span><span class="o">.</span><span class="n">set_axis</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
-<span class="n">measured</span> <span class="o">=</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">st</span><span class="o">.</span><span class="n">obs_names</span><span class="p">]</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">measured</span> <span class="o">=</span> <span class="n">assay</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">st</span><span class="o">.</span><span class="n">obs_names</span><span class="p">]</span>
 </pre></div>
 </div>
 <p><strong>按参考细胞 ID 转移特征</strong></p>
