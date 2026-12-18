@@ -42,7 +42,8 @@ def fetch(name, url, size):
     if not path.exists():
         part = cache / (name + ".part")
         subprocess.run(
-            ["curl", "-fsSL", "--retry", "2", "-C", "-", url, "-o", str(part)], check=True
+            ["curl", "-fsSL", "--retry", "2", "-C", "-", url, "-o", str(part)],
+            check=True,
         )
         if part.stat().st_size != size:
             raise ValueError(f"Incomplete download: {name}")
@@ -106,6 +107,7 @@ with tarfile.open(archive) as t:
         t.extractfile("spatial/tissue_positions_list.csv"), header=None, index_col=0
     )
 left, top, right, bottom = 9800, 4250, 16500, 10350
+all_barcodes = pd.Index(spots)
 region = loc.loc[query.obs_names]
 inside = (
     region[5].between(left + 200, right - 200)
@@ -128,7 +130,9 @@ def read_hpf(path, features):
         col = np.full(len(gene_ids), -1)
         col[ix] = np.arange(len(ix))
         labels = f["obs/cell_label"].asstr()[:]
-        rows = np.sort(np.random.default_rng(50).choice(len(labels), 30000, replace=False))
+        rows = np.sort(
+            np.random.default_rng(50).choice(len(labels), 30000, replace=False)
+        )
         ptr = x["indptr"][:]
         out = np.zeros((len(rows), len(ix)), dtype=np.int32)
         for start in range(0, len(labels), 2000):
@@ -147,7 +151,9 @@ def read_hpf(path, features):
 
 if not subset.exists():
     labels, expression = read_hpf(sc, features)
-    np.savez_compressed(subset, features=features, labels=labels.astype(str), X=expression)
+    np.savez_compressed(
+        subset, features=features, labels=labels.astype(str), X=expression
+    )
 with np.load(subset) as data:
     assert np.array_equal(features, data["features"])
     labels, expression = data["labels"], data["X"]
@@ -159,6 +165,14 @@ reference = ad.AnnData(
 )
 n_input = reference.n_obs
 reference = reference[np.asarray(reference[:, genes].X.sum(1)).ravel() > 0].copy()
+keep = ~np.isin(symbols, held)
+rows = all_barcodes.get_indexer(query.obs_names)
+assert (rows >= 0).all()
+panel = ad.AnnData(
+    X[rows][:, keep].astype(float),
+    obs=query.obs.copy(),
+    var=pd.DataFrame(index=ids[keep]),
+)
 Q = query[:, genes].to_df()
 R = reference[:, genes].to_df()
 assert Q.sum(1).gt(0).all() and R.index.is_unique
@@ -174,6 +188,7 @@ Spots: 543   Training genes: 1,200   Held-out genes: 95
 ## 查看组织
 
 ```python
+# DAPI 掩膜和 spot 中心须使用同一原图裁剪范围。
 dapi = tifffile.memmap(tiff, page=0, mode="r")[top:bottom, left:right]
 neun = tifffile.memmap(tiff, page=1, mode="r")[top:bottom, left:right]
 um_per_px = 55 / scale["spot_diameter_fullres"]
@@ -187,7 +202,9 @@ def composite(a, b):
 
     u, v = stretch(a), stretch(b)
     return np.clip(
-        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1), 0, 1
+        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1),
+        0,
+        1,
     )
 
 
@@ -229,6 +246,7 @@ plt.show()
 ## 分割细胞核
 
 ```python
+# 该掩膜缓存、像素直径和裁剪范围仅适用于本例海马视野。
 mask = cache / "HPF_cpsam_v2_d25_min65.npz"
 if not mask.exists():
     segmentation = smk.pp.segment_cells(
@@ -268,12 +286,19 @@ plt.show()
 
 ## 估计每个 spot 的细胞数
 
+区域总数决定一共分配多少细胞，逐点计数决定每个 spot 能容纳几个细胞。后续映射使用核计数，其他方法在同一区域单独演示。
+
+### 核分割
+
 以核质心是否落在捕获圆内为准。圆内有 7 个核质心，就给这个 spot 分配 7 个参考细胞。没有检测到核的 spot 保持空白。
 
 ```python
 capacity = smk.pp.estimate_cells_per_spot(
     query, method="segmentation", segmentation=segmentation
 )
+```
+
+```python
 print("Nuclei inside spots:", capacity.sum())
 print("Spots without nuclei:", int((capacity == 0).sum()))
 
@@ -305,20 +330,25 @@ inside = centroids[distance <= radius]
 assert len(inside) == capacity.loc[sid]
 
 fig, (ax, whole) = plt.subplots(1, 2, figsize=(12, 5.6), layout="constrained")
-ax.imshow(dapi[cy-top-160:cy-top+160, cx-left-160:cx-left+160],
-          extent=(cx-160, cx+160, cy+160, cy-160), interpolation="nearest",
-          cmap="gray", vmin=2200, vmax=105000)
+ax.imshow(
+    dapi[cy - top - 160 : cy - top + 160, cx - left - 160 : cx - left + 160],
+    extent=(cx - 160, cx + 160, cy + 160, cy - 160),
+    interpolation="nearest",
+    cmap="gray",
+    vmin=2200,
+    vmax=105000,
+)
 ax.add_patch(Circle((cx, cy), radius, fill=False, ec="#52e6ff", lw=2))
 ax.scatter(inside.x, inside.y, s=70, color="#52e6ff", edgecolor="#0b1020")
 ax.axis("off")
 ax.set_title(f"One spot  ·  {len(inside)} nuclear centroids")
-bar(ax, cx-145, cy+144, 10)
+bar(ax, cx - 145, cy + 144, 10)
 field(whole)
 norm = Normalize(0, capacity.max())
 overlay(whole, capacity, plt.cm.viridis, norm)
 whole.add_patch(Circle((cx, cy), 170, fill=False, ec="white", lw=1.5))
 whole.set_title("Nuclei per spot")
-fig.colorbar(plt.cm.ScalarMappable(norm, plt.cm.viridis), ax=whole, shrink=.8)
+fig.colorbar(plt.cm.ScalarMappable(norm, plt.cm.viridis), ax=whole, shrink=0.8)
 plt.show()
 ```
 
@@ -328,6 +358,140 @@ Spots without nuclei: 18
 ```
 
 ![每个 spot 的细胞数估计与点内定位 图 3](_static/localization-figure-3.png)
+
+### CytoSPACE
+
+把归一化后取对数的 RNA 表达量求和，再线性换算成细胞数。默认把平均 RNA 含量对应到 5 个细胞，最后向下取整。 空间计数保留除留出基因外的全部基因，方便 CellMap 筛选低方差基因。
+
+```python
+estimate = smk.pp.estimate_cells_per_spot
+estimates = {"segmentation": capacity}
+estimates["cytospace"] = estimate(panel, method="cytospace", mean_cell_numbers=5)
+print(estimates["cytospace"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1    3
+AAAGGGATGTAGCAAG-1    7
+AAAGTCACTGATGTAA-1    4
+Name: capacity, dtype: int64
+```
+
+### Cell2Spatial
+
+结合 RNA 总计数和检出的基因数，用综合得分靠前的 spot 作参照，估计每个 spot 有 1 到 10 个细胞。
+
+```python
+estimates["cell2spatial"] = estimate(panel, method="cell2spatial")
+print(estimates["cell2spatial"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1     4
+AAAGGGATGTAGCAAG-1    10
+AAAGTCACTGATGTAA-1     6
+Name: capacity, dtype: int64
+```
+
+### CellMap
+
+汇总在各 spot 间表达波动小的基因。若某个 spot 的这类计数是平均值的两倍，估计细胞数也约为设定均值的两倍。
+
+```python
+estimates["cellmap"] = estimate(panel, method="cellmap", mean_cell_numbers=5)
+print(estimates["cellmap"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1    3
+AAAGGGATGTAGCAAG-1    8
+AAAGTCACTGATGTAA-1    4
+Name: capacity, dtype: int64
+```
+
+### SWOT
+
+未检出的基因占比越低，通常估计的细胞越多。这个比例受基因面板影响，固定随机种子可复现两端的随机取值。
+
+```python
+estimates["swot"] = estimate(panel, method="swot", seed=42)
+print(estimates["swot"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1    4
+AAAGGGATGTAGCAAG-1    5
+AAAGTCACTGATGTAA-1    3
+Name: capacity, dtype: int64
+```
+
+### Tangram
+
+按 RNA 总计数占比分配细胞。这里只借用分割得到的区域总数，拥有 2% RNA 的 spot 约分到 2% 的细胞。
+
+```python
+N = int(capacity.sum())
+estimates["tangram"] = estimate(panel, method="tangram", total=N)
+assert estimates["tangram"].sum() == N
+print(estimates["tangram"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1     5
+AAAGGGATGTAGCAAG-1    16
+AAAGTCACTGATGTAA-1     6
+Name: capacity, dtype: int64
+```
+
+### SpaOTsc
+
+比较每个 spot 和参考细胞中哪些基因表达高于中位数，汇总相关性得到各 spot 的相对权重。本例由 Cell2Spatial 提供总细胞数。 SpaOTsc 只用共有基因，因此直接传入之前算好的总数。若两者使用相同基因面板，可用 `total_method="cell2spatial"` 现场计算。
+
+```python
+estimates["spaotsc"] = estimate(
+    query[:, genes],
+    method="spaotsc",
+    reference=reference,
+    total=int(estimates["cell2spatial"].sum()),
+)
+assert estimates["spaotsc"].sum() == estimates["cell2spatial"].sum()
+print(estimates["spaotsc"].head(3))
+```
+
+```text
+AAACAGAGCGACTCCT-1    6
+AAAGGGATGTAGCAAG-1    6
+AAAGTCACTGATGTAA-1    6
+Name: capacity, dtype: int64
+```
+
+### 固定数量与自定义数量
+
+可以为每个 spot 指定同一个整数，也可以传入按 spot ID 索引的计数表。这里将核计数倒序传入，检查按 ID 对齐后的结果。
+
+```python
+estimates["fixed"] = estimate(panel, method="fixed", values=5)
+estimates["custom"] = estimate(panel, method="custom", values=capacity.iloc[::-1])
+assert estimates["custom"].equals(capacity)
+table = pd.DataFrame(
+    {key: value.to_numpy() for key, value in estimates.items()}, index=panel.obs_names
+)
+assert all(v.index.equals(panel.obs_names) for v in estimates.values())
+print(table.iloc[:4].T.assign(total=table.sum()).to_string())
+```
+
+```text
+AAACAGAGCGACTCCT-1  AAAGGGATGTAGCAAG-1  AAAGTCACTGATGTAA-1  AAATAACCATACGGGA-1  total
+segmentation                   2                  20                   7                   2   4303
+cytospace                      3                   7                   4                   4   2454
+cell2spatial                   4                  10                   6                   6   3269
+cellmap                        3                   8                   4                   4   2722
+swot                           4                   5                   3                   5   1605
+tangram                        5                  16                   6                   7   4303
+spaotsc                        6                   6                   6                   6   3269
+fixed                          5                   5                   5                   5   2715
+custom                         2                  20                   7                   2   4303
+```
 
 ## 运行映射
 
@@ -342,25 +506,40 @@ rna = center(R)
 st = query[:, genes].copy()
 ref = reference[:, genes].copy()
 st.X, ref.X = center(Q), rna
+```
 
+**注册中心化余弦相似度**
 
+```python
 def centered_cosine(problem):
     return smk.methods.correlation_scores(
         problem.spatial.X, problem.reference.X, metric="cosine"
     )
+```
 
-
+```python
 if "centered_cosine" not in {m["id"] for m in smk.methods.list()}:
     smk.methods.register(
         "centered_cosine", adapter=centered_cosine, version="1", tasks=["spot_capacity"]
     )
+```
+
+**将参考细胞映射到空间位置**
+
+```python
 result = (
     smk.Mapping(ref, st, task="spot_capacity")
     .prepare(
-        features=genes, capacity=capacity, capacity_source="image_estimate", transform=None
+        features=genes,
+        capacity=capacity,
+        capacity_source="image_estimate",
+        transform=None,
     )
     .solve(method="centered_cosine", seed=50)
 )
+```
+
+```python
 print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spots")
 ```
 
@@ -370,13 +549,64 @@ print(f"{len(result.assignments):,} cells assigned to {(capacity > 0).sum()} spo
 
 ## 推断细胞在 spot 内的位置
 
-如果一个细胞和东侧相邻 spot 的表达也很相似，它在原 spot 内的推断位置会偏向东侧。实验性算法结合这个方向，以及核面积和细胞 RNA 总量在各自组内的排序，将细胞与核一一匹配。坐标是推断值，细胞所属的 spot 保持不变。
+细胞所属的 spot 保持不变，在圆内将细胞与核一一匹配。三种实验性方法使用不同的线索决定配对，所得坐标均为推断值。
+
+### 邻域方向
+
+如果一个细胞与东侧邻近 spot 的表达也很相似，就优先匹配偏东的核。需要保留候选分数并指定含义，本例分数越高表示越相似。
+
+```python
+direction = result.refine_coordinates(
+    segmentation=segmentation, method="neighborhood", semantics="similarity"
+)
+```
+
+```python
+print(direction.location_status.value_counts().to_string())
+```
+
+```text
+location_status
+inferred     4302
+ambiguous       1
+```
+
+### 面积排序
+
+在每个 spot 内把 RNA 总量较高的细胞优先配给面积较大的核。这个假设无需邻域分数，但 RNA 总量与核面积未必同步变化。
 
 ```python
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
 area = pd.Series(sizes[positive], index=labels[positive].astype(str))
 depth = reference[:, genes].to_df().sum(axis=1)
+```
+
+```python
+by_area = result.refine_coordinates(
+    segmentation=segmentation,
+    method="area_rank",
+    object_area=area,
+    reference_depth=depth,
+)
+```
+
+```python
+print(by_area.location_status.value_counts().to_string())
+```
+
+```text
+location_status
+inferred           4194
+ambiguous            66
+low_information      43
+```
+
+### 邻域方向与面积排序
+
+同时考虑核与推断目标位置的距离，以及 RNA 总量和核面积的排名差。下图使用这种联合匹配的结果。
+
+```python
 refined = result.refine_coordinates(
     segmentation=segmentation,
     method="neighborhood_area",
@@ -384,6 +614,9 @@ refined = result.refine_coordinates(
     object_area=area,
     reference_depth=depth,
 )
+```
+
+```python
 assert refined.spatial_id.equals(result.assignments.spatial_id)
 assert len(refined) == capacity.sum() and refined.nucleus_id.notna().all()
 assert refined.nucleus_id.is_unique
@@ -394,11 +627,33 @@ assert (
     .all()
 )
 print(refined.location_status.value_counts().to_string())
+for positions in (direction, by_area, refined):
+    assert positions.spatial_id.equals(result.assignments.spatial_id)
+    assert positions.nucleus_id.notna().all() and positions.nucleus_id.is_unique
+print(
+    pd.DataFrame(
+        {
+            "direction": direction.nucleus_id,
+            "area": by_area.nucleus_id,
+            "joint": refined.nucleus_id,
+        }
+    )
+    .loc[refined.spatial_id == sid]
+    .to_string()
+)
 ```
 
 ```text
 location_status
 inferred    4303
+     direction  area joint
+1629      2864  2864  2864
+1630      3007  3134  3134
+1631      2940  2814  2814
+1632      3162  3045  3045
+1633      2814  2940  2940
+1634      3045  3162  3162
+1635      3134  3007  3007
 ```
 
 ```python
@@ -435,7 +690,13 @@ for side, ax in enumerate(axes):
         if side == 0:
             ax.scatter(x, y, s=660, c=color, edgecolor="#101726", lw=1.5)
             ax.text(
-                x, y, str(len(cells)), ha="center", va="center", fontsize=15, weight="bold"
+                x,
+                y,
+                str(len(cells)),
+                ha="center",
+                va="center",
+                fontsize=15,
+                weight="bold",
             )
         else:
             ax.scatter(cells.x, cells.y, s=75, color=color, edgecolor="#0b1020", lw=1.3)

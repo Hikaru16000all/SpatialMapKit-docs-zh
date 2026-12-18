@@ -24,6 +24,7 @@ import spatialmapkit as smk
 
 plt.rcParams["figure.dpi"] = 140
 print("SpatialMapKit", smk.__version__)
+import scanpy as sc
 ```
 
 ```text
@@ -44,7 +45,8 @@ def fetch(name, url, size):
     if not path.exists():
         part = cache / (name + ".part")
         subprocess.run(
-            ["curl", "-fsSL", "--retry", "2", "-C", "-", url, "-o", str(part)], check=True
+            ["curl", "-fsSL", "--retry", "2", "-C", "-", url, "-o", str(part)],
+            check=True,
         )
         if part.stat().st_size != size:
             raise ValueError(f"Incomplete download: {name}")
@@ -137,7 +139,9 @@ def read_hpf(path, features):
         col = np.full(len(gene_ids), -1)
         col[ix] = np.arange(len(ix))
         labels = f["obs/cell_label"].asstr()[:]
-        rows = np.sort(np.random.default_rng(50).choice(len(labels), 30000, replace=False))
+        rows = np.sort(
+            np.random.default_rng(50).choice(len(labels), 30000, replace=False)
+        )
         ptr = x["indptr"][:]
         out = np.zeros((len(rows), len(ix)), dtype=np.int32)
         for start in range(0, len(labels), 2000):
@@ -156,7 +160,9 @@ def read_hpf(path, features):
 
 if not subset.exists():
     labels, expression = read_hpf(sc, features)
-    np.savez_compressed(subset, features=features, labels=labels.astype(str), X=expression)
+    np.savez_compressed(
+        subset, features=features, labels=labels.astype(str), X=expression
+    )
 with np.load(subset) as data:
     assert np.array_equal(features, data["features"])
     labels, expression = data["labels"], data["X"]
@@ -205,7 +211,9 @@ subclass = reference.obs["allen_subclass"]
 code = subclass.str.split().str[0]
 assert set(names) <= set(code.dropna())
 reference.obs["population"] = code.map(names).fillna("Other / unannotated")
-print(f"Allen subclass matched by cell ID: {subclass.notna().sum():,} / {reference.n_obs:,}")
+print(
+    f"Allen subclass matched by cell ID: {subclass.notna().sum():,} / {reference.n_obs:,}"
+)
 print(f"Without subclass: {subclass.isna().sum():,}")
 print(subclass[code.isin(names)].value_counts().sort_index().to_string())
 ```
@@ -246,81 +254,28 @@ print(
 ```
 
 ```python
-major = (
-    reference.obs["allen_class"]
-    .str.split()
-    .str[0]
-    .map({"30": "Astro / ependymal", "31": "Oligo / OPC", "33": "Vascular", "34": "Immune"})
+# Allen class labels come from the atlas. The selected subclasses share
+# their colors with the final tissue map.
+fig, axes = plt.subplots(1, 2, figsize=(13, 5), layout="constrained")
+sc.pl.umap(
+    reference,
+    color="allen_class",
+    title="Allen class",
+    ax=axes[0],
+    frameon=False,
+    legend_fontsize=8,
+    show=False,
 )
-for family in ["Glut", "GABA"]:
-    major[reference.obs["allen_class"].str.endswith(family, na=False)] = family
-major = major.fillna("Other / unannotated")
-broad = {
-    "Glut": "#70b7ff",
-    "GABA": "#b995ff",
-    "Astro / ependymal": "#56dda9",
-    "Oligo / OPC": "#efb362",
-    "Vascular": "#fb81ac",
-    "Immune": "#ece67a",
-    "Other / unannotated": "#9cacc1",
-}
-fig, axes = plt.subplots(
-    1, 2, figsize=(14, 7.4), facecolor="#0b111c", sharex=True, sharey=True
+sc.pl.umap(
+    reference,
+    color="population",
+    title="Hippocampal subclasses",
+    palette=palette,
+    ax=axes[1],
+    frameon=False,
+    legend_fontsize=9,
+    show=False,
 )
-fig.subplots_adjust(left=0.03, right=0.97, top=0.82, bottom=0.2, wspace=0.06)
-fig.text(
-    0.035,
-    0.93,
-    "Hippocampal reference   /   RNA UMAP",
-    fontsize=20,
-    color="white",
-    weight="bold",
-)
-fig.text(
-    0.036,
-    0.885,
-    f"{len(R):,} cells   ·   Allen Brain Cell Atlas   ·   WMB-10Xv3 HPF",
-    fontsize=12,
-    color="#bed0dd",
-)
-for ax, groups, colorset, title in zip(
-    axes,
-    [major, reference.obs.population],
-    [broad, palette],
-    ["Cell classes", "Subclasses highlighted on the spatial map"],
-):
-    ax.set_facecolor("#101b2a")
-    ax.set_title(title, loc="left", color="white", fontsize=13, pad=9)
-    for k, color in reversed(colorset.items()):
-        muted = k == "Other / unannotated"
-        points = embedding[groups.to_numpy() == k]
-        ax.scatter(
-            *points.T,
-            s=3 if muted else 5,
-            c=color,
-            alpha=0.22 if muted else 0.8,
-            linewidths=0,
-        )
-    ax.set(xticks=[], yticks=[], xlabel="UMAP 1", ylabel="UMAP 2")
-    ax.xaxis.label.set_color("#bed0dd")
-    ax.yaxis.label.set_color("#bed0dd")
-    for spine in ax.spines.values():
-        spine.set_visible(False)
-    handles = [
-        Line2D([], [], marker="o", ms=7, color=v, ls="", label=k)
-        for k, v in colorset.items()
-    ]
-    ax.legend(
-        handles=handles,
-        loc="upper center",
-        bbox_to_anchor=(0.5, -0.085),
-        ncols=3 if len(handles) > 4 else 2,
-        frameon=False,
-        labelcolor="white",
-        fontsize=10,
-        columnspacing=1.15,
-        handletextpad=0.25,
-    )
 plt.show()
 ```
 
@@ -329,6 +284,7 @@ plt.show()
 ## 查看组织
 
 ```python
+# 本切片的两个 TIFF 图层分别为 DAPI 和 NeuN。裁剪范围使用原图像素。
 dapi = tifffile.memmap(tiff, page=0, mode="r")[top:bottom, left:right]
 neun = tifffile.memmap(tiff, page=1, mode="r")[top:bottom, left:right]
 um_per_px = 55 / scale["spot_diameter_fullres"]
@@ -342,7 +298,9 @@ def composite(a, b):
 
     u, v = stretch(a), stretch(b)
     return np.clip(
-        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1), 0, 1
+        np.stack([0.46 * u + 0.95 * v, 0.57 * u + 0.63 * v, u + 0.14 * v], axis=-1),
+        0,
+        1,
     )
 
 
@@ -384,6 +342,7 @@ plt.show()
 ## 运行映射
 
 ```python
+# 该掩膜缓存、像素直径和裁剪范围仅适用于本例海马视野。
 mask = cache / "HPF_cpsam_v2_d25_min65.npz"
 if not mask.exists():
     segmentation = smk.pp.segment_cells(
@@ -404,9 +363,17 @@ else:
         segmentation = smk.pp.segment_cells(
             query, method="mask", labels=data["labels"], scale=1, origin=(left, top)
         )
+```
+
+**设置每个 spot 的容量**
+
+```python
 capacity = smk.pp.estimate_cells_per_spot(
     query, method="segmentation", segmentation=segmentation
 )
+```
+
+```python
 print("Nuclei inside spots:", capacity.sum())
 print("Spots without nuclei:", int((capacity == 0).sum()))
 
@@ -414,29 +381,54 @@ print("Spots without nuclei:", int((capacity == 0).sum()))
 st = query[:, genes].copy()
 ref = reference[:, genes].copy()
 st.X, ref.X = center(Q), rna
+```
 
+```text
+Nuclei inside spots: 4303
+Spots without nuclei: 18
+```
 
+**注册中心化余弦相似度**
+
+```python
 def centered_cosine(problem):
     return smk.methods.correlation_scores(
         problem.spatial.X, problem.reference.X, metric="cosine"
     )
+```
 
-
+```python
 if "centered_cosine" not in {m["id"] for m in smk.methods.list()}:
     smk.methods.register(
         "centered_cosine", adapter=centered_cosine, version="1", tasks=["spot_capacity"]
     )
+```
+
+**将参考细胞映射到空间位置**
+
+```python
 result = (
     smk.Mapping(ref, st, task="spot_capacity")
     .prepare(
-        features=genes, capacity=capacity, capacity_source="image_estimate", transform=None
+        features=genes,
+        capacity=capacity,
+        capacity_source="image_estimate",
+        transform=None,
     )
     .solve(method="centered_cosine", seed=50)
 )
+```
+
+```python
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
 area = pd.Series(sizes[positive], index=labels[positive].astype(str))
 depth = reference[:, genes].to_df().sum(axis=1)
+```
+
+**在每个 spot 内匹配细胞与核**
+
+```python
 refined = result.refine_coordinates(
     segmentation=segmentation,
     method="neighborhood_area",
@@ -444,6 +436,9 @@ refined = result.refine_coordinates(
     object_area=area,
     reference_depth=depth,
 )
+```
+
+```python
 assert refined.spatial_id.equals(result.assignments.spatial_id)
 assert len(refined) == capacity.sum() and refined.nucleus_id.notna().all()
 assert refined.nucleus_id.is_unique
@@ -457,25 +452,25 @@ print(refined.location_status.value_counts().to_string())
 ```
 
 ```text
-Nuclei inside spots: 4303
-Spots without nuclei: 18
-```
-
-```text
 location_status
 inferred    4303
 ```
 
 ## 转移特征
 
-```python
-prediction=result.transfer(reference[:,held].to_df(),reduce='sum')
-valid=prediction.obs.prediction_valid
-obs=query[valid,held].to_df()
-pred=prediction[valid].to_df()
-assert obs.index.equals(pred.index) and valid.eq(capacity>0).all()
+**按参考细胞 ID 转移特征**
 
-print(f'{valid.sum()} / {len(valid)} spots with predictions')
+```python
+prediction = result.transfer(reference[:, held].to_df(), reduce="sum")
+```
+
+```python
+valid = prediction.obs.prediction_valid
+obs = query[valid, held].to_df()
+pred = prediction[valid].to_df()
+assert obs.index.equals(pred.index) and valid.eq(capacity > 0).all()
+
+print(f"{valid.sum()} / {len(valid)} spots with predictions")
 ```
 
 ```text
@@ -485,6 +480,7 @@ print(f'{valid.sum()} / {len(valid)} spots with predictions')
 ## 结果可视化
 
 ```python
+# 实测与预测使用同一视野和坐标范围。
 def overlay(ax, values, cmap, norm):
     coords = loc.loc[values.index, [5, 4]].values
     ax.add_collection(
@@ -534,6 +530,7 @@ plt.show()
 ![小鼠海马 Visium 映射 图 3](_static/visium-figure-3.png)
 
 ```python
+# 在推断的核位置复用 Allen 亚类配色。
 cells = refined.assign(
     population=reference.obs.loc[refined.reference_id, "population"].to_numpy()
 )
