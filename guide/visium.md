@@ -2,8 +2,6 @@
 
 ## 导入软件包
 
-导入本教程所需的软件包。
-
 ```python
 from pathlib import Path
 import os, sys, tempfile, json, subprocess, shutil, gzip
@@ -66,8 +64,6 @@ assert tiff.stat().st_size == 1763006484
 ```
 
 ## 读取与预处理
-
-预留一部分基因用于验证映射结果，使用训练基因对参考细胞聚类。
 
 ```python
 def read_counts(path, selected=None):
@@ -211,13 +207,10 @@ print(query.n_obs,capacity.sum())
 
 ## 运行映射
 
-使用 Tangram Refinement 进行映射，按分割得到的细胞核数量分配细胞。实验性坐标细化结合邻域分数、核面积和参考细胞训练基因的 RNA 总量排序，推断每个 spot 内的核位置。
-
 ```python
 result=(smk.Mapping(reference,query,task='spot_capacity')
         .prepare(features=genes,capacity=capacity)
         .solve(method='tangram_refinement',seed=50))
-# Measure mask area in pixels and use only training RNA counts.
 labels, sizes = np.unique(segmentation.labels, return_counts=True)
 positive = labels > 0
 area = pd.Series(sizes[positive], index=labels[positive].astype(str))
@@ -238,7 +231,6 @@ for ax,title in zip(axes,['Assigned spot centers','Inferred coordinates']):
     ax.set_title(title)
 spot_xy=loc.loc[refined.spatial_id,[5,4]].to_numpy()
 axes[0].scatter(*spot_xy.T,s=16,color='cyan')
-# Colors distinguish the reference RNA clusters.
 cluster = refined.cell_type.astype(int)
 axes[1].scatter(refined.x, refined.y, c=cluster, cmap='tab10', vmin=0, vmax=9,
                 s=13, edgecolors='white', linewidths=.35)
@@ -262,8 +254,6 @@ pred=prediction[valid].to_df()
 ```
 
 ## 结果可视化
-
-在 spot 分辨率下绘制实测与预测的基因表达空间分布。
 
 ```python
 fig,axes=plt.subplots(2,3,figsize=(12,8),layout='constrained')
