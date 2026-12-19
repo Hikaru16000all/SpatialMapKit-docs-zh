@@ -13,8 +13,8 @@
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
     <link rel="stylesheet" type="text/css" href="_static/atlas.css?v=3424e030" />
-    
-    
+
+
 
 
 <style>
@@ -23,7 +23,7 @@
   --color-code-foreground: #1e1e1e;
   --color-brand-primary: #095e60;
   --color-brand-content: #006c6e;
-  
+
   }
   @media not print {
     body[data-theme="dark"] {
@@ -31,7 +31,7 @@
   --color-code-foreground: #d0d0d0;
   --color-brand-primary: #76e1ce;
   --color-brand-content: #76e1ce;
-  
+
     }
     @media (prefers-color-scheme: dark) {
       body:not([data-theme="light"]) {
@@ -39,17 +39,17 @@
   --color-code-foreground: #d0d0d0;
   --color-brand-primary: #76e1ce;
   --color-brand-content: #76e1ce;
-  
+
       }
     }
   }
 </style></head>
   <body>
-    
+
     <script>
       document.body.dataset.theme = localStorage.getItem("theme") || "auto";
     </script>
-    
+
 
 <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
   <symbol id="svg-toc" viewBox="0 0 24 24">
@@ -188,11 +188,11 @@
   </header>
   <aside class="sidebar-drawer">
     <div class="sidebar-container">
-      
+
       <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
-  
+
   <span class="sidebar-brand-text">SpatialMapKit</span>
-  
+
 </a><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="搜索" name="q" aria-label="搜索">
   <input type="hidden" name="check_keywords" value="yes">
@@ -218,7 +218,7 @@
 </div>
 
       </div>
-      
+
     </div>
   </aside>
   <div class="main">
@@ -231,7 +231,7 @@
           <span>Back to top</span>
         </a>
         <div class="content-icon-container">
-          
+
 
 <div class="theme-toggle-container theme-toggle-content">
             <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
@@ -300,7 +300,7 @@
 </section>
 <section id="id6">
 <h2>运行映射<a class="headerlink" href="#id6" title="链接到此标题。">¶</a></h2>
-<p>保留 Tangram Refinement 的细胞分配与位置概率。九种方法都只使用训练基因。</p>
+<p>保留 Tangram Refinement 的细胞分配与位置概率。所有方法都只使用训练基因。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">capacity</span> <span class="o">=</span> <span class="n">smk</span><span class="o">.</span><span class="n">pp</span><span class="o">.</span><span class="n">estimate_cells_per_spot</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"cytospace"</span><span class="p">,</span> <span class="n">features</span><span class="o">=</span><span class="n">genes</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -327,6 +327,30 @@
 <span class="n">runs</span> <span class="o">=</span> <span class="p">{}</span>
 </pre></div>
 </div>
+<section id="spot-msr">
+<h3>默认 spot 中心与实验性 MSR<a class="headerlink" href="#spot-msr" title="链接到此标题。">¶</a></h3>
+<p>默认返回每个细胞所属 spot 的中心。MSR 利用映射分数和邻近 spot 的 RNA 表达估计偏移，保持原有归属。捕获区域直径与坐标须使用相同单位。核分割可选。若提供配准核位置，<code class="docutils literal notranslate"><span class="pre">constraint=&quot;soft&quot;</span></code> 让坐标靠近候选核，<code class="docutils literal notranslate"><span class="pre">constraint=&quot;hard&quot;</span></code> 在核数量允许时进行一对一匹配。</p>
+<p>MSR 适合探索 spot 内可能的细胞排布。在三个 Xenium 数据集构建的模拟 spot 中，连续 MSR 的平均定位误差未低于 spot 中心，核匹配命中率接近随机水平。推断位置无法证实真实细胞身份或细胞间接触。</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">assigned</span> <span class="o">=</span> <span class="n">locate</span><span class="p">()</span>
+<span class="n">msr</span> <span class="o">=</span> <span class="n">locate</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s2">"msr"</span><span class="p">,</span> <span class="n">spot_diameter</span><span class="o">=</span><span class="n">diameter</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">assigned</span><span class="p">[[</span><span class="s2">"reference_id"</span><span class="p">,</span> <span class="s2">"spatial_id"</span><span class="p">]]</span><span class="o">.</span><span class="n">equals</span><span class="p">(</span><span class="n">msr</span><span class="p">[[</span><span class="s2">"reference_id"</span><span class="p">,</span> <span class="s2">"spatial_id"</span><span class="p">]])</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">msr</span><span class="o">.</span><span class="n">location_status</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+</pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>{'inferred': 553, 'low_information': 17}
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">centers</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"spatial"</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">query</span><span class="o">.</span><span class="n">obs_names</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">])</span>
+<span class="n">highlight</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"CTGACGTCCTGGTTGG-1"</span><span class="p">,</span> <span class="s2">"AAGTCGTTAATGCAGG-1"</span><span class="p">,</span> <span class="s2">"CGAGTCGCACGCAGTA-1"</span><span class="p">]</span>
+<span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">coordinate_maps</span><span class="p">(</span>
+    <span class="n">centers</span><span class="p">,</span> <span class="p">{</span><span class="s2">"Assigned centers"</span><span class="p">:</span> <span class="n">assigned</span><span class="p">,</span> <span class="s2">"MSR (inferred)"</span><span class="p">:</span> <span class="n">msr</span><span class="p">},</span> <span class="n">image</span><span class="o">=</span><span class="n">image</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">1790</span><span class="p">,</span> <span class="mi">1440</span><span class="p">,</span> <span class="mi">2180</span><span class="p">,</span> <span class="mi">1830</span><span class="p">),</span>
+    <span class="n">highlight</span><span class="o">=</span><span class="n">highlight</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="n">diameter</span><span class="p">,</span> <span class="n">um_per_unit</span><span class="o">=</span><span class="mi">55</span> <span class="o">/</span> <span class="n">diameter</span><span class="p">,</span> <span class="n">scale_bar</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+<p><img alt="连续细胞坐标 图 2" src="_images/coordinates-figure-2.png" /></p>
+</section>
 <section id="spot">
 <h3>从 spot 出发<a class="headerlink" href="#spot" title="链接到此标题。">¶</a></h3>
 <p>CMAP 和 CellRefiner 利用受力推断位置，SWOT 在圆内采样，SpaTrio 使用表达相关性，密度梯度将同一 spot 的细胞整体平移。</p>
@@ -358,23 +382,21 @@
 <section id="id10">
 <h2>对照同一视野<a class="headerlink" href="#id10" title="链接到此标题。">¶</a></h2>
 <p>每幅图用相同颜色追踪来自三个 spot 的细胞。多个细胞重合时可能只显示一个点。这张切片没有独立验证的细胞身份真值。</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">centers</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">query</span><span class="o">.</span><span class="n">obsm</span><span class="p">[</span><span class="s2">"spatial"</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">query</span><span class="o">.</span><span class="n">obs_names</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">])</span>
-<span class="n">highlight</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"CTGACGTCCTGGTTGG-1"</span><span class="p">,</span> <span class="s2">"AAGTCGTTAATGCAGG-1"</span><span class="p">,</span> <span class="s2">"CGAGTCGCACGCAGTA-1"</span><span class="p">]</span>
-<span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">coordinate_maps</span><span class="p">(</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">smk</span><span class="o">.</span><span class="n">pl</span><span class="o">.</span><span class="n">coordinate_maps</span><span class="p">(</span>
     <span class="n">centers</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">image</span><span class="o">=</span><span class="n">image</span><span class="p">,</span> <span class="n">bounds</span><span class="o">=</span><span class="p">(</span><span class="mi">1790</span><span class="p">,</span> <span class="mi">1440</span><span class="p">,</span> <span class="mi">2180</span><span class="p">,</span> <span class="mi">1830</span><span class="p">),</span>
     <span class="n">highlight</span><span class="o">=</span><span class="n">highlight</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="n">diameter</span><span class="p">,</span> <span class="n">um_per_unit</span><span class="o">=</span><span class="mi">55</span> <span class="o">/</span> <span class="n">diameter</span><span class="p">,</span> <span class="n">scale_bar</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </pre></div>
 </div>
-<p><img alt="连续细胞坐标 图 2" src="_images/coordinates-figure-2.png" /></p>
+<p><img alt="连续细胞坐标 图 3" src="_images/coordinates-figure-3.png" /></p>
 </section>
 </section>
 
         </article>
       </div>
       <footer>
-        
+
         <div class="related-pages">
           <a class="next-page" href="hd.html">
               <div class="page-info">
@@ -391,9 +413,9 @@
                 <div class="context">
                   <span>Previous</span>
                 </div>
-                
+
                 <div class="title">每个 spot 的细胞数估计与点内定位</div>
-                
+
               </div>
             </a>
         </div>
@@ -403,20 +425,20 @@
                 Copyright &#169; 2026, SpatialMapKit contributors
             </div>
             Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
-            
+
             <a href="https://github.com/pradyunsg/furo">Furo</a>
-            
+
           </div>
           <div class="right-details">
-            
+
           </div>
         </div>
-        
+
       </footer>
     </div>
     <aside class="toc-drawer">
-      
-      
+
+
       <div class="toc-sticky toc-scroll">
         <div class="toc-title-container">
           <span class="toc-title">
@@ -433,6 +455,7 @@
 <li><a class="reference internal" href="#id5">查看组织</a></li>
 <li><a class="reference internal" href="#id6">运行映射</a></li>
 <li><a class="reference internal" href="#id7">推断连续坐标</a><ul>
+<li><a class="reference internal" href="#spot-msr">默认 spot 中心与实验性 MSR</a></li>
 <li><a class="reference internal" href="#spot">从 spot 出发</a></li>
 <li><a class="reference internal" href="#id8">加权坐标</a></li>
 <li><a class="reference internal" href="#id9">全视野预测</a></li>
@@ -446,8 +469,8 @@
           </div>
         </div>
       </div>
-      
-      
+
+
     </aside>
   </div>
 </div><script src="_static/documentation_options.js?v=1ff396e6"></script>

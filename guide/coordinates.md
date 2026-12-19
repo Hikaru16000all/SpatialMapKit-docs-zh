@@ -57,7 +57,7 @@ plt.show()
 
 ## 运行映射
 
-保留 Tangram Refinement 的细胞分配与位置概率。九种方法都只使用训练基因。
+保留 Tangram Refinement 的细胞分配与位置概率。所有方法都只使用训练基因。
 
 ```python
 capacity = smk.pp.estimate_cells_per_spot(query, method="cytospace", features=genes)
@@ -90,6 +90,35 @@ locate = result.refine_coordinates
 options = dict(seed=50, radius=diameter / 2)
 runs = {}
 ```
+
+### 默认 spot 中心与实验性 MSR
+
+默认返回每个细胞所属 spot 的中心。MSR 利用映射分数和邻近 spot 的 RNA 表达估计偏移，保持原有归属。捕获区域直径与坐标须使用相同单位。核分割可选。若提供配准核位置，`constraint="soft"` 让坐标靠近候选核，`constraint="hard"` 在核数量允许时进行一对一匹配。
+
+MSR 适合探索 spot 内可能的细胞排布。在三个 Xenium 数据集构建的模拟 spot 中，连续 MSR 的平均定位误差未低于 spot 中心，核匹配命中率接近随机水平。推断位置无法证实真实细胞身份或细胞间接触。
+
+```python
+assigned = locate()
+msr = locate(method="msr", spot_diameter=diameter)
+assert assigned[["reference_id", "spatial_id"]].equals(msr[["reference_id", "spatial_id"]])
+print(msr.location_status.value_counts().to_dict())
+```
+
+```text
+{'inferred': 553, 'low_information': 17}
+```
+
+```python
+centers = pd.DataFrame(query.obsm["spatial"], index=query.obs_names, columns=["x", "y"])
+highlight = ["CTGACGTCCTGGTTGG-1", "AAGTCGTTAATGCAGG-1", "CGAGTCGCACGCAGTA-1"]
+smk.pl.coordinate_maps(
+    centers, {"Assigned centers": assigned, "MSR (inferred)": msr}, image=image, bounds=(1790, 1440, 2180, 1830),
+    highlight=highlight, diameter=diameter, um_per_unit=55 / diameter, scale_bar=100,
+)
+plt.show()
+```
+
+![连续细胞坐标 图 2](_static/coordinates-figure-2.png)
 
 ### 从 spot 出发
 
@@ -126,8 +155,6 @@ runs["scSpace"] = locate(method="scspace", **options)
 每幅图用相同颜色追踪来自三个 spot 的细胞。多个细胞重合时可能只显示一个点。这张切片没有独立验证的细胞身份真值。
 
 ```python
-centers = pd.DataFrame(query.obsm["spatial"], index=query.obs_names, columns=["x", "y"])
-highlight = ["CTGACGTCCTGGTTGG-1", "AAGTCGTTAATGCAGG-1", "CGAGTCGCACGCAGTA-1"]
 smk.pl.coordinate_maps(
     centers, runs, image=image, bounds=(1790, 1440, 2180, 1830),
     highlight=highlight, diameter=diameter, um_per_unit=55 / diameter, scale_bar=100,
@@ -135,4 +162,4 @@ smk.pl.coordinate_maps(
 plt.show()
 ```
 
-![连续细胞坐标 图 2](_static/coordinates-figure-2.png)
+![连续细胞坐标 图 3](_static/coordinates-figure-3.png)
